@@ -1,0 +1,47 @@
+# Signing keys & credentials (never commit)
+keystore.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+*.der
+.env
+.env.*
+*secret*.json
+*credentials*.json
+
+# Local SDK & machine-specific paths
+local.properties
+
+# Gradle, Kotlin & Android build outputs
+.gradle/
+.kotlin/
+build/
+**/build/
+captures/
+*.hprof
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# IDE workspace, AI artifacts & local Antigravity bridge configs
+.aistudio/
+.artifacts/
+.idea/
+*.iml
+*.ipr
+*.iws
+.agents/
+.gemini/
+
+# OS & editor temp files
+.DS_Store
+Thumbs.db
+*~
+*.swp
+*.bak
+*.tmp
+
+# Ensure Gradle wrapper JAR is never ignored
+!gradle/wrapper/gradle-wrapper.jar

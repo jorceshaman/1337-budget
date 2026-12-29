@@ -1,0 +1,57 @@
+# Signing secrets & local machine configs (block AI read access)
+keystore.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+*.der
+local.properties
+.env
+.env.*
+*secret*.json
+*credentials*.json
+
+# VCS, Gradle, Kotlin & IDE caches
+.git/
+.gradle/
+.kotlin/
+.idea/
+build/
+**/build/
+captures/
+*.hprof
+
+# Binary AI models, native libs & compiled artifacts
+app/src/main/assets/models/
+*.onnx
+*.ort
+*.tflite
+*.bin
+*.so
+*.jar
+*.apk
+*.aab
+*.dex
+
+# Static raster media, audio/video, fonts & test archives
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.ico
+*.mp4
+*.mkv
+*.webm
+*.mp3
+*.wav
+*.ogg
+*.flac
+*.ttf
+*.otf
+*.zip
+*.7z
+*.rar
+*.tar
+*.gz
+*.xz

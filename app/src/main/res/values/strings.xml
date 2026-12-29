@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">1337 Budgeting</string>
+    <string name="about_section_title">About &amp; License</string>
+    <string name="about_app_version">1337 Budget v%1$s</string>
+    <string name="about_copyright_license">Copyright © 2026 jorceshaman. Licensed under GNU GPLv3 (GPL-3.0).</string>
+    <string name="about_source_code_link">Source Code &amp; Releases (GitHub)</string>
+    <string name="about_github_url">https://github.com/jorceshaman/1337-budget</string>
+    <string name="about_open_link_error">Unable to open link</string>
+</resources>
