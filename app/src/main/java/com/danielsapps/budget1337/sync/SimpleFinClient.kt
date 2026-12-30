@@ -1,6 +1,9 @@
 package com.danielsapps.budget1337.sync
 
+import com.danielsapps.budget1337.R
 import com.danielsapps.budget1337.domain.Formatters
+import com.danielsapps.budget1337.ui.i18n.LocalizedException
+import com.danielsapps.budget1337.ui.i18n.UiText
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -187,15 +190,20 @@ object SimpleFinClient {
      */
     fun decodeSetupTokenToClaimUrl(token: String): Result<String> = runCatching {
         val cleaned = token.trim().replace(WHITESPACE_REGEX, "")
-        require(cleaned.isNotEmpty()) { "Setup token is empty" }
+        if (cleaned.isEmpty()) {
+            throw LocalizedException(UiText.StringResource(R.string.err_sfin_empty_token), "Setup token is empty")
+        }
         val decodedBytes = try {
             Base64.getDecoder().decode(cleaned)
         } catch (_: IllegalArgumentException) {
             Base64.getUrlDecoder().decode(cleaned)
         }
         val claimUrl = String(decodedBytes, Charsets.UTF_8).trim()
-        require(claimUrl.startsWith("https://", ignoreCase = true)) {
-            "Invalid SimpleFIN Setup Token (decoded URL must start with https://)"
+        if (!claimUrl.startsWith("https://", ignoreCase = true)) {
+            throw LocalizedException(
+                UiText.StringResource(R.string.err_sfin_invalid_token),
+                "Invalid SimpleFIN Setup Token (decoded URL must start with https://)"
+            )
         }
         claimUrl
     }
@@ -206,13 +214,16 @@ object SimpleFinClient {
      */
     fun parseAccessUrl(accessUrl: String): Result<ParsedSimpleFinAccessUrl> = runCatching {
         val trimmed = accessUrl.trim()
-        require(trimmed.startsWith("https://", ignoreCase = true)) {
-            "Access URL must use HTTPS"
+        if (!trimmed.startsWith("https://", ignoreCase = true)) {
+            throw LocalizedException(UiText.StringResource(R.string.err_sfin_https_required), "Access URL must use HTTPS")
         }
         val uri = URI(trimmed)
         val rawUserInfo = uri.rawUserInfo
-        require(!rawUserInfo.isNullOrBlank()) {
-            "Access URL is missing embedded credentials"
+        if (rawUserInfo.isNullOrBlank()) {
+            throw LocalizedException(
+                UiText.StringResource(R.string.err_sfin_missing_creds),
+                "Access URL is missing embedded credentials"
+            )
         }
         val colonIdx = rawUserInfo.indexOf(':')
         val decodedUserInfo = if (colonIdx >= 0) {
@@ -239,7 +250,12 @@ object SimpleFinClient {
      */
     fun claimAccessUrl(rawTokenOrUrl: String): Result<String> = runCatching {
         val trimmed = rawTokenOrUrl.trim()
-        require(trimmed.isNotEmpty()) { "Enter a SimpleFIN Setup Token or Access URL" }
+        if (trimmed.isEmpty()) {
+            throw LocalizedException(
+                UiText.StringResource(R.string.err_sfin_enter_token),
+                "Enter a SimpleFIN Setup Token or Access URL"
+            )
+        }
 
         if (isDirectAccessUrl(trimmed)) {
             parseAccessUrl(trimmed).getOrThrow()
@@ -264,10 +280,19 @@ object SimpleFinClient {
                     parseAccessUrl(body).getOrThrow()
                     body
                 }
-                status == 403 -> error(
+                status == 403 -> throw LocalizedException(
+                    UiText.StringResource(R.string.err_sfin_token_used),
                     "This setup token was already used or expired. Create a fresh Setup Token in SimpleFIN Bridge."
                 )
-                else -> error("Could not connect to SimpleFIN (HTTP $status)${if (body.isNotBlank()) ": $body" else ""}")
+                else -> {
+                    val fallback = "Could not connect to SimpleFIN (HTTP $status)${if (body.isNotBlank()) ": $body" else ""}"
+                    val uiText = if (body.isNotBlank()) {
+                        UiText.StringResource(R.string.err_sfin_connect_http_body, listOf(status, body))
+                    } else {
+                        UiText.StringResource(R.string.err_sfin_connect_http, listOf(status))
+                    }
+                    throw LocalizedException(uiText, fallback)
+                }
             }
         } finally {
             conn.disconnect()
@@ -314,13 +339,18 @@ object SimpleFinClient {
             val body = readResponseText(conn, status in 200..299)
             when {
                 status in 200..299 -> parseAccountSetJson(body).getOrThrow()
-                status == 401 || status == 403 -> error(
+                status == 401 || status == 403 -> throw LocalizedException(
+                    UiText.StringResource(R.string.err_sfin_rejected_http, listOf(status)),
                     "SimpleFIN rejected your connection (HTTP $status). Reconnect with a new Setup Token."
                 )
-                status == 402 -> error(
+                status == 402 -> throw LocalizedException(
+                    UiText.StringResource(R.string.err_sfin_subscription_required),
                     "SimpleFIN Bridge subscription required (HTTP 402). Check your SimpleFIN Bridge account."
                 )
-                else -> error("SimpleFIN sync failed (HTTP $status)")
+                else -> throw LocalizedException(
+                    UiText.StringResource(R.string.err_sfin_sync_http, listOf(status)),
+                    "SimpleFIN sync failed (HTTP $status)"
+                )
             }
         } finally {
             conn.disconnect()

@@ -1,6 +1,7 @@
 package com.danielsapps.budget1337.ui.screens
 
 import android.app.DatePickerDialog
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -57,11 +58,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.danielsapps.budget1337.R
 import com.danielsapps.budget1337.data.local.AccountTransactionEntity
 import com.danielsapps.budget1337.data.local.BankAccountEntity
 import com.danielsapps.budget1337.data.local.BudgetItemEntity
@@ -98,17 +102,20 @@ import com.danielsapps.budget1337.ui.components.ThemeCycleIconButton
 import com.danielsapps.budget1337.ui.components.UnifiedAccountCategory
 import com.danielsapps.budget1337.ui.components.UnifiedAccountCategoryChips
 import com.danielsapps.budget1337.ui.components.toDisplayRow
+import com.danielsapps.budget1337.ui.i18n.LocalizedException
+import com.danielsapps.budget1337.ui.i18n.UiText
+import com.danielsapps.budget1337.ui.i18n.pluralString
 import com.danielsapps.budget1337.ui.theme.AppIcons
 import com.danielsapps.budget1337.ui.theme.LocalFinanceColors
 import com.danielsapps.budget1337.ui.theme.ThemeMode
 import java.time.LocalDate
 
-private enum class AccountsSectionFilter(val label: String) {
-    ALL("All"),
-    CASH_SAVINGS("Cash & Savings"),
-    INVESTMENTS("Investments & HSA"),
-    CREDIT_LOANS("Credit & Loans"),
-    GOALS("Goals")
+private enum class AccountsSectionFilter(@param:StringRes val labelRes: Int) {
+    ALL(R.string.acct_filter_all),
+    CASH_SAVINGS(R.string.acct_filter_cash_savings),
+    INVESTMENTS(R.string.acct_filter_investments),
+    CREDIT_LOANS(R.string.acct_filter_credit_loans),
+    GOALS(R.string.acct_filter_goals)
 }
 
 @Composable
@@ -165,11 +172,17 @@ fun AccountsGoalsScreen(
     onSyncSimpleFin: () -> Unit = {},
     onCheckNewSimpleFinAccounts: () -> Unit = {},
     onFetchRemoteSimpleFin: suspend () -> Result<List<RemoteSimpleFinCandidate>> = {
-        Result.failure(IllegalStateException("SimpleFIN not configured"))
+        Result.failure(
+            LocalizedException(
+                UiText.StringResource(R.string.debt_sfin_not_configured),
+                "SimpleFIN not configured"
+            )
+        )
     },
     onMergeLocalWithExistingSimpleFin: (MergeTargetKind, Long, MergeTargetKind, Long) -> Unit = { _, _, _, _ -> },
     onLinkLocalWithRemoteSimpleFin: (MergeTargetKind, Long, RemoteSimpleFinCandidate) -> Unit = { _, _, _ -> }
 ) {
+    val context = LocalContext.current
     val finance = LocalFinanceColors.current
     var sectionFilter by remember { mutableStateOf(AccountsSectionFilter.ALL) }
     var searchQuery by remember { mutableStateOf("") }
@@ -249,14 +262,14 @@ fun AccountsGoalsScreen(
                 title = {
                     Column {
                         Text(
-                            text = "Accounts",
+                            text = stringResource(R.string.nav_accounts),
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "Cash, Investments, Credit & Goals",
+                            text = stringResource(R.string.acct_subtitle),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -294,41 +307,41 @@ fun AccountsGoalsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     SummaryMetricCard(
-                        label = "Cash & Savings",
+                        label = stringResource(R.string.acct_filter_cash_savings),
                         amountText = Formatters.formatCents(totalCashAndSavingsCents),
                         accentColor = MaterialTheme.colorScheme.primary,
-                        subtitle = Formatters.pluralize(cashAndSavingsAccounts.size, "account"),
+                        subtitle = pluralString(cashAndSavingsAccounts.size, R.string.count_account_one, R.string.count_account_other),
                         modifier = Modifier.weight(1f)
                     )
                     if (investmentAccounts.isNotEmpty() || totalInvestmentsCents > 0L) {
                         SummaryMetricCard(
-                            label = "Invested & HSA",
+                            label = stringResource(R.string.acct_metric_invested_hsa),
                             amountText = Formatters.formatCents(totalInvestmentsCents),
                             accentColor = MaterialTheme.colorScheme.tertiary,
-                            subtitle = Formatters.pluralize(investmentAccounts.size, "account"),
+                            subtitle = pluralString(investmentAccounts.size, R.string.count_account_one, R.string.count_account_other),
                             modifier = Modifier.weight(1f)
                         )
                     } else {
                         SummaryMetricCard(
-                            label = "Goals Saved",
+                            label = stringResource(R.string.acct_metric_goals_saved),
                             amountText = Formatters.formatCents(totalGoalSavedCents),
                             accentColor = MaterialTheme.colorScheme.tertiary,
                             subtitle = if (totalGoalTargetCents > 0L) {
-                                "of ${Formatters.formatCents(totalGoalTargetCents)}"
+                                stringResource(R.string.label_of_amount, Formatters.formatCents(totalGoalTargetCents))
                             } else {
-                                Formatters.pluralize(goals.size, "goal")
+                                pluralString(goals.size, R.string.count_goal_one, R.string.count_goal_other)
                             },
                             modifier = Modifier.weight(1f)
                         )
                     }
                     SummaryMetricCard(
-                        label = "Net Worth",
+                        label = stringResource(R.string.acct_metric_net_worth),
                         amountText = Formatters.formatSignedCents(netWorthCents),
                         accentColor = if (netWorthCents >= 0L) finance.income else finance.expense,
                         subtitle = if (totalDebtCents > 0L) {
-                            "Debts ${Formatters.formatCents(totalDebtCents)}"
+                            stringResource(R.string.acct_metric_debts_sub, Formatters.formatCents(totalDebtCents))
                         } else {
-                            "Assets ${Formatters.formatCents(totalAssetsCents)}"
+                            stringResource(R.string.acct_metric_assets_sub, Formatters.formatCents(totalAssetsCents))
                         },
                         modifier = Modifier.weight(1f)
                     )
@@ -340,12 +353,12 @@ fun AccountsGoalsScreen(
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = { Text("Search accounts, cards or loans...", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        placeholder = { Text(stringResource(R.string.acct_search_placeholder), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         leadingIcon = { Icon(AppIcons.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
                                 IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(AppIcons.Close, contentDescription = "Clear search", modifier = Modifier.size(18.dp))
+                                    Icon(AppIcons.Close, contentDescription = stringResource(R.string.cd_clear_search), modifier = Modifier.size(18.dp))
                                 }
                             }
                         },
@@ -367,7 +380,7 @@ fun AccountsGoalsScreen(
                         FilterChip(
                             selected = sectionFilter == filter,
                             onClick = { sectionFilter = filter },
-                            label = { Text(filter.label, maxLines = 1, softWrap = false) }
+                            label = { Text(stringResource(filter.labelRes), maxLines = 1, softWrap = false) }
                         )
                     }
                 }
@@ -385,7 +398,7 @@ fun AccountsGoalsScreen(
                     ) {
                         Icon(AppIcons.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Account", maxLines = 1, softWrap = false)
+                        Text(stringResource(R.string.acct_action_account), maxLines = 1, softWrap = false)
                     }
                     Button(
                         onClick = {
@@ -397,14 +410,14 @@ fun AccountsGoalsScreen(
                     ) {
                         Icon(AppIcons.Flag, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("New Goal", maxLines = 1, softWrap = false)
+                        Text(stringResource(R.string.acct_action_new_goal), maxLines = 1, softWrap = false)
                     }
                     if (accounts.size >= 2) {
                         OutlinedButton(
                             onClick = { showTransferDialog = true },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
                         ) {
-                            Icon(AppIcons.SwapHoriz, contentDescription = "Transfer between accounts", modifier = Modifier.size(18.dp))
+                            Icon(AppIcons.SwapHoriz, contentDescription = stringResource(R.string.cd_transfer_between_accounts), modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -414,7 +427,7 @@ fun AccountsGoalsScreen(
             if (sectionFilter == AccountsSectionFilter.ALL || sectionFilter == AccountsSectionFilter.CASH_SAVINGS) {
                 item(key = "header_cash", contentType = "section_header") {
                     SectionHeaderBar(
-                        title = "Cash & Savings (${cashAndSavingsAccounts.size})",
+                        title = stringResource(R.string.acct_header_cash, cashAndSavingsAccounts.size),
                         trailing = Formatters.formatCents(totalCashAndSavingsCents)
                     )
                 }
@@ -423,8 +436,8 @@ fun AccountsGoalsScreen(
                     item(key = "empty_cash", contentType = "empty_state") {
                         EmptyStateView(
                             icon = AppIcons.AccountBalanceWallet,
-                            title = "No cash or savings accounts yet",
-                            message = "Add Checking, Cash, Savings, Money Market, or CD accounts to track balances and paycheck cushion."
+                            title = stringResource(R.string.acct_empty_cash_title),
+                            message = stringResource(R.string.acct_empty_cash_msg)
                         )
                     }
                 } else {
@@ -457,7 +470,7 @@ fun AccountsGoalsScreen(
             if (showInvestmentsSection) {
                 item(key = "header_investments", contentType = "section_header") {
                     SectionHeaderBar(
-                        title = "Investments & HSA (${investmentAccounts.size})",
+                        title = stringResource(R.string.acct_header_investments, investmentAccounts.size),
                         trailing = Formatters.formatCents(totalInvestmentsCents)
                     )
                 }
@@ -466,8 +479,8 @@ fun AccountsGoalsScreen(
                     item(key = "empty_investments", contentType = "empty_state") {
                         EmptyStateView(
                             icon = AppIcons.TrendingUp,
-                            title = "No investment or HSA accounts yet",
-                            message = "Add Brokerage, 401(k) / IRA Retirement, or HSA / FSA accounts manually or sync them with SimpleFIN."
+                            title = stringResource(R.string.acct_empty_investments_title),
+                            message = stringResource(R.string.acct_empty_investments_msg)
                         )
                     }
                 } else {
@@ -500,7 +513,7 @@ fun AccountsGoalsScreen(
             if (showCreditSection) {
                 item(key = "header_credit", contentType = "section_header") {
                     SectionHeaderBar(
-                        title = "Credit & Loans (${filteredDebts.size})",
+                        title = stringResource(R.string.acct_header_credit, filteredDebts.size),
                         trailing = Formatters.formatCents(totalDebtCents)
                     )
                 }
@@ -509,8 +522,8 @@ fun AccountsGoalsScreen(
                     item(key = "empty_credit", contentType = "empty_state") {
                         EmptyStateView(
                             icon = AppIcons.CreditCard,
-                            title = "No credit cards or loans yet",
-                            message = "Add credit cards, lines of credit, auto/student loans, or mortgages to include them in your net worth and payoff plans."
+                            title = stringResource(R.string.acct_empty_credit_title),
+                            message = stringResource(R.string.acct_empty_credit_msg)
                         )
                     }
                 } else {
@@ -545,9 +558,12 @@ fun AccountsGoalsScreen(
             if (sectionFilter == AccountsSectionFilter.ALL || sectionFilter == AccountsSectionFilter.GOALS) {
                 item(key = "header_goals", contentType = "section_header") {
                     SectionHeaderBar(
-                        title = "Savings Goals (${goals.size})",
+                        title = stringResource(R.string.acct_header_goals, goals.size),
                         trailing = if (totalGoalTargetCents > 0L) {
-                            "${Formatters.formatCents((totalGoalTargetCents - totalGoalSavedCents).coerceAtLeast(0L))} to go"
+                            stringResource(
+                                R.string.label_amount_to_go,
+                                Formatters.formatCents((totalGoalTargetCents - totalGoalSavedCents).coerceAtLeast(0L))
+                            )
                         } else {
                             ""
                         }
@@ -558,8 +574,8 @@ fun AccountsGoalsScreen(
                     item(key = "empty_goals", contentType = "empty_state") {
                         EmptyStateView(
                             icon = AppIcons.Savings,
-                            title = "No savings goals yet",
-                            message = "Set a goal and target date (like a vacation or emergency fund) to see how much to save each paycheck."
+                            title = stringResource(R.string.acct_empty_goals_title),
+                            message = stringResource(R.string.acct_empty_goals_msg)
                         )
                     }
                 } else {
@@ -595,11 +611,11 @@ fun AccountsGoalsScreen(
     if (showAddChoiceDialog) {
         AlertDialog(
             onDismissRequest = { showAddChoiceDialog = false },
-            title = { Text("Add an Account", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.acct_add_choice_title), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "What kind of account would you like to add?",
+                        text = stringResource(R.string.acct_add_choice_msg),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -611,7 +627,7 @@ fun AccountsGoalsScreen(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Cash, Savings, Investment or HSA", maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(R.string.acct_add_choice_bank), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     FilledTonalButton(
                         onClick = {
@@ -621,7 +637,7 @@ fun AccountsGoalsScreen(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Credit Card, Loan or Mortgage", maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(R.string.acct_add_choice_debt), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     if (simpleFinConnected) {
                         OutlinedButton(
@@ -634,7 +650,7 @@ fun AccountsGoalsScreen(
                         ) {
                             Icon(AppIcons.CloudSync, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Check SimpleFIN for New Accounts", maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(stringResource(R.string.acct_add_choice_simplefin), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -642,7 +658,7 @@ fun AccountsGoalsScreen(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { showAddChoiceDialog = false }) {
-                    Text("Cancel", maxLines = 1, softWrap = false)
+                    Text(stringResource(R.string.action_cancel), maxLines = 1, softWrap = false)
                 }
             }
         )
@@ -705,7 +721,7 @@ fun AccountsGoalsScreen(
     linkingSimpleFinAccount?.let { acc ->
         LinkSimpleFinAccountDialog(
             sourceName = acc.name,
-            sourceTypeLabel = acc.type.displayName,
+            sourceTypeLabel = acc.type.localizedName(),
             sourceBalanceCents = acc.balanceCents,
             sourceKind = MergeTargetKind.BANK_ACCOUNT,
             sourceId = acc.id,
@@ -728,7 +744,7 @@ fun AccountsGoalsScreen(
     linkingSimpleFinDebt?.let { debt ->
         LinkSimpleFinAccountDialog(
             sourceName = debt.name,
-            sourceTypeLabel = debt.debtType.displayName,
+            sourceTypeLabel = debt.debtType.localizedName(),
             sourceBalanceCents = debt.currentBalanceCents,
             sourceKind = MergeTargetKind.DEBT,
             sourceId = debt.id,
@@ -752,7 +768,7 @@ fun AccountsGoalsScreen(
         QuickAccountCategoryDialog(
             accountName = acc.name,
             currentCategory = UnifiedAccountCategory.Bank(acc.type),
-            subtitle = "Switch between any of the 12 account categories. Synced history and linked bills are preserved automatically.",
+            subtitle = stringResource(R.string.acct_reclassify_subtitle),
             onDismiss = { quickReclassifyAccount = null },
             onSelectCategory = { chosen ->
                 when (chosen) {
@@ -774,7 +790,7 @@ fun AccountsGoalsScreen(
         QuickAccountCategoryDialog(
             accountName = debt.name,
             currentCategory = UnifiedAccountCategory.Debt(debt.debtType),
-            subtitle = "Switch between any of the 12 account categories. Synced history and linked bills are preserved automatically.",
+            subtitle = stringResource(R.string.acct_reclassify_subtitle),
             onDismiss = { quickReclassifyDebt = null },
             onSelectCategory = { chosen ->
                 when (chosen) {
@@ -854,13 +870,13 @@ fun AccountsGoalsScreen(
             onDismissRequest = { deletingDebt = null },
             title = {
                 Text(
-                    text = "Delete \"${debt.name}\"?",
+                    text = stringResource(R.string.bills_delete_named_title, debt.name),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             },
             text = {
-                Text("This deletes the card or loan, any 0% promos on it, and its history. Any recurring payments stay as regular bills.")
+                Text(stringResource(R.string.bills_delete_debt_msg))
             },
             confirmButton = {
                 Button(
@@ -869,12 +885,12 @@ fun AccountsGoalsScreen(
                         deletingDebt = null
                     }
                 ) {
-                    Text("Delete", maxLines = 1, softWrap = false)
+                    Text(stringResource(R.string.action_delete), maxLines = 1, softWrap = false)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deletingDebt = null }) {
-                    Text("Cancel", maxLines = 1, softWrap = false)
+                    Text(stringResource(R.string.action_cancel), maxLines = 1, softWrap = false)
                 }
             }
         )
@@ -916,7 +932,7 @@ fun AccountsGoalsScreen(
     viewingItemsAccount?.let { account ->
         SimpleFinAccountItemsDialog(
             accountName = account.name,
-            categoryLabel = account.type.displayName,
+            categoryLabel = account.type.localizedName(),
             balanceCents = account.balanceCents,
             isDebtAccount = false,
             isSimpleFinSynced = account.isSimpleFinSynced,
@@ -925,7 +941,7 @@ fun AccountsGoalsScreen(
             allItems = allBudgetItems,
             allOccurrences = allOccurrences,
             loadSavedPage = { query, mode, limit, offset ->
-                onLoadAccountItemsPage(account.id, query, mode, limit, offset).map { it.toDisplayRow() }
+                onLoadAccountItemsPage(account.id, query, mode, limit, offset).map { it.toDisplayRow(context) }
             },
             onDismiss = { viewingItemsAccount = null },
             onAddRecurringFromSelected = { selected ->
@@ -941,7 +957,7 @@ fun AccountsGoalsScreen(
     viewingItemsDebt?.let { debt ->
         SimpleFinAccountItemsDialog(
             accountName = debt.name,
-            categoryLabel = debt.debtType.displayName,
+            categoryLabel = debt.debtType.localizedName(),
             balanceCents = debt.currentBalanceCents,
             isDebtAccount = true,
             isSimpleFinSynced = debt.isSimpleFinSynced,
@@ -950,7 +966,7 @@ fun AccountsGoalsScreen(
             allItems = allBudgetItems,
             allOccurrences = allOccurrences,
             loadSavedPage = { query, mode, limit, offset ->
-                onLoadDebtItemsPage(debt.id, query, mode, limit, offset).map { it.toDisplayRow() }
+                onLoadDebtItemsPage(debt.id, query, mode, limit, offset).map { it.toDisplayRow(context) }
             },
             onDismiss = { viewingItemsDebt = null },
             onAddRecurringFromSelected = { selected ->
@@ -968,13 +984,13 @@ fun AccountsGoalsScreen(
             onDismissRequest = { deletingAccount = null },
             title = {
                 Text(
-                    text = "Delete \"${account.name}\"?",
+                    text = stringResource(R.string.bills_delete_named_title, account.name),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             },
             text = {
-                Text("This removes the account and its balance history. Linked bills and goals will stay intact and simply be unlinked.")
+                Text(stringResource(R.string.acct_delete_account_msg))
             },
             confirmButton = {
                 Button(
@@ -983,12 +999,12 @@ fun AccountsGoalsScreen(
                         deletingAccount = null
                     }
                 ) {
-                    Text("Delete", maxLines = 1, softWrap = false)
+                    Text(stringResource(R.string.action_delete), maxLines = 1, softWrap = false)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deletingAccount = null }) {
-                    Text("Cancel", maxLines = 1, softWrap = false)
+                    Text(stringResource(R.string.action_cancel), maxLines = 1, softWrap = false)
                 }
             }
         )
@@ -1041,13 +1057,13 @@ fun AccountsGoalsScreen(
             onDismissRequest = { deletingGoal = null },
             title = {
                 Text(
-                    text = "Delete \"${goal.name}\"?",
+                    text = stringResource(R.string.bills_delete_named_title, goal.name),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             },
             text = {
-                Text("This deletes the savings goal and its activity log. Your bank account balances won't change.")
+                Text(stringResource(R.string.acct_delete_goal_msg))
             },
             confirmButton = {
                 Button(
@@ -1056,12 +1072,12 @@ fun AccountsGoalsScreen(
                         deletingGoal = null
                     }
                 ) {
-                    Text("Delete", maxLines = 1, softWrap = false)
+                    Text(stringResource(R.string.action_delete), maxLines = 1, softWrap = false)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deletingGoal = null }) {
-                    Text("Cancel", maxLines = 1, softWrap = false)
+                    Text(stringResource(R.string.action_cancel), maxLines = 1, softWrap = false)
                 }
             }
         )
@@ -1080,6 +1096,7 @@ private fun BankAccountCard(
     onDelete: () -> Unit,
     onLinkSimpleFin: (() -> Unit)? = null
 ) {
+    val context = LocalContext.current
     val finance = LocalFinanceColors.current
     val holdings = remember(account.holdingsJson) { SimpleFinClient.decodeHoldingsJson(account.holdingsJson) }
 
@@ -1144,10 +1161,10 @@ private fun BankAccountCard(
                 }
                 Row {
                     IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
-                        Icon(AppIcons.Edit, contentDescription = "Edit", modifier = Modifier.size(17.dp))
+                        Icon(AppIcons.Edit, contentDescription = stringResource(R.string.action_edit), modifier = Modifier.size(17.dp))
                     }
                     IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
-                        Icon(AppIcons.Delete, contentDescription = "Delete", modifier = Modifier.size(17.dp))
+                        Icon(AppIcons.Delete, contentDescription = stringResource(R.string.action_delete), modifier = Modifier.size(17.dp))
                     }
                 }
             }
@@ -1169,7 +1186,7 @@ private fun BankAccountCard(
                 if (account.availableBalanceCents != null && account.availableBalanceCents != account.balanceCents) {
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Avail. ${Formatters.formatCents(account.availableBalanceCents)}",
+                        text = stringResource(R.string.label_avail_value, Formatters.formatCents(account.availableBalanceCents)),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -1183,28 +1200,28 @@ private fun BankAccountCard(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 TappableCategoryBadge(
-                    text = account.type.displayName,
+                    text = account.type.localizedName(),
                     containerColor = badgeBg,
                     contentColor = badgeFg,
                     onClick = onChangeCategory
                 )
                 if (account.isDefaultForBills) {
                     BadgeChip(
-                        text = "Default",
+                        text = stringResource(R.string.label_default),
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                 }
                 if (holdings.isNotEmpty()) {
                     BadgeChip(
-                        text = Formatters.pluralize(holdings.size, "holding"),
+                        text = pluralString(holdings.size, R.string.count_holding_one, R.string.count_holding_other),
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                 }
                 if (account.isSimpleFinSynced) {
                     BadgeChip(
-                        text = "SimpleFIN",
+                        text = stringResource(R.string.brand_simplefin),
                         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         contentColor = MaterialTheme.colorScheme.onTertiaryContainer
                     )
@@ -1214,12 +1231,10 @@ private fun BankAccountCard(
             if (holdings.isNotEmpty()) {
                 val tickers = holdings.mapNotNull { it.symbol.takeIf { s -> s.isNotBlank() } }
                 if (tickers.isNotEmpty()) {
-                    val preview = buildString {
-                        append(tickers.take(4).joinToString(" • "))
-                        if (tickers.size > 4) append(" (+${tickers.size - 4} more)")
-                    }
+                    val moreSuffix = if (tickers.size > 4) stringResource(R.string.acct_holdings_more, tickers.size - 4) else ""
+                    val preview = tickers.take(4).joinToString(" • ") + moreSuffix
                     Text(
-                        text = "Holdings: $preview",
+                        text = stringResource(R.string.acct_holdings_preview, preview),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
@@ -1250,7 +1265,7 @@ private fun BankAccountCard(
                     Icon(AppIcons.ReceiptLong, contentDescription = null, modifier = Modifier.size(15.dp))
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = if (itemCount > 0) "Items ($itemCount)" else "Items",
+                        text = if (itemCount > 0) stringResource(R.string.label_items_count, itemCount) else stringResource(R.string.label_items),
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
                         softWrap = false
@@ -1260,13 +1275,13 @@ private fun BankAccountCard(
                     onClick = onSetBalance,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                 ) {
-                    Text("Update Balance", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                    Text(stringResource(R.string.acct_action_update_balance), style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                 }
                 OutlinedButton(
                     onClick = onAdjust,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                 ) {
-                    Text("+ / -", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                    Text(stringResource(R.string.symbol_plus_minus), style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                 }
                 if (onLinkSimpleFin != null) {
                     OutlinedButton(
@@ -1275,7 +1290,7 @@ private fun BankAccountCard(
                     ) {
                         Icon(AppIcons.Link, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Link SimpleFIN", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                        Text(stringResource(R.string.debt_action_link_simplefin), style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -1298,6 +1313,7 @@ private fun AccountDebtCard(
     onDelete: () -> Unit,
     onLinkSimpleFin: (() -> Unit)? = null
 ) {
+    val context = LocalContext.current
     val finance = LocalFinanceColors.current
     val icon = when (debt.debtType) {
         DebtAccountType.CREDIT_CARD, DebtAccountType.LINE_OF_CREDIT -> AppIcons.CreditCard
@@ -1345,10 +1361,10 @@ private fun AccountDebtCard(
                 }
                 Row {
                     IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
-                        Icon(AppIcons.Edit, contentDescription = "Edit", modifier = Modifier.size(17.dp))
+                        Icon(AppIcons.Edit, contentDescription = stringResource(R.string.action_edit), modifier = Modifier.size(17.dp))
                     }
                     IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
-                        Icon(AppIcons.Delete, contentDescription = "Delete", modifier = Modifier.size(17.dp))
+                        Icon(AppIcons.Delete, contentDescription = stringResource(R.string.action_delete), modifier = Modifier.size(17.dp))
                     }
                 }
             }
@@ -1369,7 +1385,7 @@ private fun AccountDebtCard(
                 if (debt.availableCreditCents != null) {
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Avail. ${Formatters.formatCents(debt.availableCreditCents)}",
+                        text = stringResource(R.string.label_avail_value, Formatters.formatCents(debt.availableCreditCents)),
                         style = MaterialTheme.typography.labelSmall,
                         color = finance.income,
                         maxLines = 1,
@@ -1398,12 +1414,12 @@ private fun AccountDebtCard(
                         ) {
                             Icon(
                                 imageVector = AppIcons.Flag,
-                                contentDescription = "Remove priority",
+                                contentDescription = stringResource(R.string.cd_remove_priority),
                                 tint = finance.warning,
                                 modifier = Modifier.size(12.dp)
                             )
                             Text(
-                                text = "Priority #${debt.priorityRank}",
+                                text = stringResource(R.string.label_priority_rank, debt.priorityRank),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = finance.warning,
@@ -1428,12 +1444,12 @@ private fun AccountDebtCard(
                         ) {
                             Icon(
                                 imageVector = AppIcons.Flag,
-                                contentDescription = "Mark as priority debt",
+                                contentDescription = stringResource(R.string.cd_mark_priority_debt),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(12.dp)
                             )
                             Text(
-                                text = "Prioritize",
+                                text = stringResource(R.string.label_prioritize),
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1444,28 +1460,28 @@ private fun AccountDebtCard(
                     }
                 }
                 TappableCategoryBadge(
-                    text = debt.debtType.displayName,
+                    text = debt.debtType.localizedName(),
                     containerColor = finance.expenseContainer,
                     contentColor = finance.expense,
                     onClick = onChangeCategory
                 )
                 if (debt.aprBasisPoints > 0) {
                     BadgeChip(
-                        text = "APR ${Formatters.formatApr(debt.aprBasisPoints)}",
+                        text = stringResource(R.string.label_apr_value, Formatters.formatApr(debt.aprBasisPoints)),
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                 }
                 if (breakdown != null && breakdown.activePromoBalanceCents > 0L) {
                     BadgeChip(
-                        text = "${Formatters.formatCents(breakdown.activePromoBalanceCents)} at 0%",
+                        text = stringResource(R.string.acct_badge_at_zero, Formatters.formatCents(breakdown.activePromoBalanceCents)),
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
                 if (debt.isSimpleFinSynced) {
                     BadgeChip(
-                        text = "SimpleFIN",
+                        text = stringResource(R.string.brand_simplefin),
                         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         contentColor = MaterialTheme.colorScheme.onTertiaryContainer
                     )
@@ -1483,7 +1499,7 @@ private fun AccountDebtCard(
                 ) {
                     Icon(AppIcons.Calculate, contentDescription = null, modifier = Modifier.size(15.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Payoff Plan", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                    Text(stringResource(R.string.debt_action_payoff_plan), style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                 }
                 OutlinedButton(
                     onClick = onViewItems,
@@ -1492,7 +1508,7 @@ private fun AccountDebtCard(
                     Icon(AppIcons.ReceiptLong, contentDescription = null, modifier = Modifier.size(15.dp))
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = if (itemCount > 0) "Items ($itemCount)" else "Items",
+                        text = if (itemCount > 0) stringResource(R.string.label_items_count, itemCount) else stringResource(R.string.label_items),
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
                         softWrap = false
@@ -1504,13 +1520,13 @@ private fun AccountDebtCard(
                 ) {
                     Icon(AppIcons.Payments, contentDescription = null, modifier = Modifier.size(15.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Log Payment", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                    Text(stringResource(R.string.debt_action_log_payment), style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                 }
                 OutlinedButton(
                     onClick = onAddPromo,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                 ) {
-                    Text("+ 0% Promo", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                    Text(stringResource(R.string.debt_action_add_promo), style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                 }
                 if (onLinkSimpleFin != null) {
                     OutlinedButton(
@@ -1519,7 +1535,7 @@ private fun AccountDebtCard(
                     ) {
                         Icon(AppIcons.Link, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Link SimpleFIN", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                        Text(stringResource(R.string.debt_action_link_simplefin), style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -1537,6 +1553,7 @@ private fun SavingsGoalCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val context = LocalContext.current
     val finance = LocalFinanceColors.current
     val progress = if (goal.targetAmountCents > 0L) {
         (goal.savedAmountCents.toFloat() / goal.targetAmountCents.toFloat()).coerceIn(0f, 1f)
@@ -1572,9 +1589,9 @@ private fun SavingsGoalCard(
                     )
                     Text(
                         text = if (goal.includeInPaycheckPlan) {
-                            "Target: ${Formatters.formatDate(summary.targetDate)}"
+                            stringResource(R.string.goal_target_label, Formatters.formatDate(summary.targetDate))
                         } else {
-                            "Manual goal"
+                            stringResource(R.string.goal_manual_label)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (goal.includeInPaycheckPlan && summary.isPastDue) {
@@ -1588,13 +1605,13 @@ private fun SavingsGoalCard(
                 }
                 Row {
                     IconButton(onClick = onHistory, modifier = Modifier.size(32.dp)) {
-                        Icon(AppIcons.History, contentDescription = "History", modifier = Modifier.size(17.dp))
+                        Icon(AppIcons.History, contentDescription = stringResource(R.string.cd_history), modifier = Modifier.size(17.dp))
                     }
                     IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
-                        Icon(AppIcons.Edit, contentDescription = "Edit", modifier = Modifier.size(17.dp))
+                        Icon(AppIcons.Edit, contentDescription = stringResource(R.string.action_edit), modifier = Modifier.size(17.dp))
                     }
                     IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
-                        Icon(AppIcons.Delete, contentDescription = "Delete", modifier = Modifier.size(17.dp))
+                        Icon(AppIcons.Delete, contentDescription = stringResource(R.string.action_delete), modifier = Modifier.size(17.dp))
                     }
                 }
             }
@@ -1614,7 +1631,11 @@ private fun SavingsGoalCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = if (isDone) "100% Done" else "$pct% • ${Formatters.formatCents(goal.remainingCents)} to go",
+                    text = if (isDone) {
+                        stringResource(R.string.label_percent_done)
+                    } else {
+                        stringResource(R.string.label_percent_to_go, pct, Formatters.formatCents(goal.remainingCents))
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -1637,19 +1658,19 @@ private fun SavingsGoalCard(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 if (isDone) {
-                    BadgeChip("Goal Reached", finance.incomeContainer, finance.income)
+                    BadgeChip(stringResource(R.string.goal_badge_reached), finance.incomeContainer, finance.income)
                 } else if (goal.includeInPaycheckPlan && summary.isPastDue) {
-                    BadgeChip("Target Passed", finance.expenseContainer, finance.expense)
+                    BadgeChip(stringResource(R.string.goal_badge_target_passed), finance.expenseContainer, finance.expense)
                 }
                 if (goal.includeInPaycheckPlan && !isDone) {
                     BadgeChip(
-                        text = "In Paycheck Plan",
+                        text = stringResource(R.string.goal_badge_in_plan),
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 } else if (!isDone) {
                     BadgeChip(
-                        text = "Manual",
+                        text = stringResource(R.string.label_manual),
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1682,13 +1703,13 @@ private fun SavingsGoalCard(
                     ) {
                         Text(
                             text = when {
-                                isDone -> "Goal target reached!"
+                                isDone -> stringResource(R.string.goal_card_done_msg)
                                 summary.paychecksUntilGoal > 0 ->
-                                    "Save ${Formatters.formatCents(summary.suggestedPerCheckCents)} per paycheck"
+                                    stringResource(R.string.goal_card_save_per_check, Formatters.formatCents(summary.suggestedPerCheckCents))
                                 summary.isPastDue ->
-                                    "Target date passed — ${Formatters.formatCents(summary.remainingCents)} left"
+                                    stringResource(R.string.goal_card_past_due, Formatters.formatCents(summary.remainingCents))
                                 else ->
-                                    "Save ${Formatters.formatCents(summary.suggestedPerMonthCents)} per month"
+                                    stringResource(R.string.goal_card_save_per_month, Formatters.formatCents(summary.suggestedPerMonthCents))
                             },
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
@@ -1698,9 +1719,14 @@ private fun SavingsGoalCard(
                         )
                         if (!isDone) {
                             val sub = if (summary.paychecksUntilGoal > 0) {
-                                "${Formatters.pluralize(summary.paychecksUntilGoal, "paycheck")} across ${Formatters.pluralize(summary.monthsUntilGoal, "month")} (${Formatters.formatCents(summary.suggestedPerMonthCents)}/mo)"
+                                stringResource(
+                                    R.string.goal_card_sub_checks,
+                                    pluralString(summary.paychecksUntilGoal, R.string.count_paycheck_one, R.string.count_paycheck_other),
+                                    pluralString(summary.monthsUntilGoal, R.string.count_month_one, R.string.count_month_other),
+                                    Formatters.formatCents(summary.suggestedPerMonthCents)
+                                )
                             } else {
-                                "Add a Paycheck item to split this goal automatically across paychecks"
+                                stringResource(R.string.goal_card_sub_add_paycheck)
                             }
                             Text(
                                 text = sub,
@@ -1719,7 +1745,7 @@ private fun SavingsGoalCard(
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Add / Withdraw", maxLines = 1, softWrap = false, fontSize = 12.sp)
+                Text(stringResource(R.string.goal_action_add_withdraw), maxLines = 1, softWrap = false, fontSize = 12.sp)
             }
         }
     }
@@ -1771,7 +1797,7 @@ internal fun AddEditBankAccountDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = if (initialAccount == null) "Add Account" else "Edit Account",
+                text = stringResource(if (initialAccount == null) R.string.acct_dialog_add_title else R.string.acct_dialog_edit_title),
                 fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -1790,7 +1816,7 @@ internal fun AddEditBankAccountDialog(
                         onSelect = { selectedCategory = it }
                     )
                 } else {
-                    Text("Account Type", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.acct_dialog_type_label), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -1800,7 +1826,7 @@ internal fun AddEditBankAccountDialog(
                             FilterChip(
                                 selected = bankSelected == option,
                                 onClick = { selectedCategory = UnifiedAccountCategory.Bank(option) },
-                                label = { Text(option.displayName, maxLines = 1, softWrap = false) }
+                                label = { Text(option.localizedName(), maxLines = 1, softWrap = false) }
                             )
                         }
                     }
@@ -1812,7 +1838,7 @@ internal fun AddEditBankAccountDialog(
                         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
                     ) {
                         Text(
-                            text = "Saving will move this account to Cards & Loans while keeping its synced history and linked bills.",
+                            text = stringResource(R.string.acct_dialog_move_to_debt_info),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.padding(10.dp)
@@ -1823,8 +1849,8 @@ internal fun AddEditBankAccountDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Account Name *", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    placeholder = { Text("Main Checking, HYSA, 401(k), HSA", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(stringResource(R.string.acct_dialog_name_required), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    placeholder = { Text(stringResource(R.string.acct_dialog_name_placeholder), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1832,7 +1858,7 @@ internal fun AddEditBankAccountDialog(
                 OutlinedTextField(
                     value = balanceText,
                     onValueChange = { balanceText = it },
-                    label = { Text("Current Balance ($) *", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(stringResource(R.string.label_current_balance_required), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     isError = parsedBalance == null,
@@ -1845,7 +1871,7 @@ internal fun AddEditBankAccountDialog(
                             OutlinedTextField(
                                 value = availableBalanceText,
                                 onValueChange = { availableBalanceText = it },
-                                label = { Text("Available Balance ($) — Optional", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                label = { Text(stringResource(R.string.acct_dialog_avail_balance_optional), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
@@ -1860,12 +1886,12 @@ internal fun AddEditBankAccountDialog(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Default Account for Bills",
+                                        text = stringResource(R.string.acct_dialog_default_bills_title),
                                         style = MaterialTheme.typography.bodySmall,
                                         fontWeight = FontWeight.Medium
                                     )
                                     Text(
-                                        text = "Use as your primary account for paychecks and bills.",
+                                        text = stringResource(R.string.acct_dialog_default_bills_desc),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1881,7 +1907,7 @@ internal fun AddEditBankAccountDialog(
                             OutlinedTextField(
                                 value = aprText,
                                 onValueChange = { aprText = it },
-                                label = { Text("APR (%)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                label = { Text(stringResource(R.string.label_apr_percent), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
@@ -1889,7 +1915,7 @@ internal fun AddEditBankAccountDialog(
                             OutlinedTextField(
                                 value = minPayText,
                                 onValueChange = { minPayText = it },
-                                label = { Text("Min Pay ($)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                label = { Text(stringResource(R.string.debt_min_pay_label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
@@ -1898,7 +1924,7 @@ internal fun AddEditBankAccountDialog(
                         OutlinedTextField(
                             value = dueDayText,
                             onValueChange = { dueDayText = it.filter(Char::isDigit).take(2) },
-                            label = { Text("Payment Due Day (1–31)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            label = { Text(stringResource(R.string.debt_due_day_label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
@@ -1909,7 +1935,7 @@ internal fun AddEditBankAccountDialog(
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = { Text("Notes (Optional)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(stringResource(R.string.label_notes_optional), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     maxLines = 2,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1922,7 +1948,7 @@ internal fun AddEditBankAccountDialog(
                     ) {
                         Icon(AppIcons.Link, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Link / Merge with SimpleFIN", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(R.string.debt_link_merge_simplefin), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -1982,11 +2008,13 @@ internal fun AddEditBankAccountDialog(
                 }
             ) {
                 Text(
-                    text = when {
-                        initialAccount != null && selectedCategory is UnifiedAccountCategory.Debt -> "Move & Save"
-                        initialAccount == null -> "Save"
-                        else -> "Save Changes"
-                    },
+                    text = stringResource(
+                        when {
+                            initialAccount != null && selectedCategory is UnifiedAccountCategory.Debt -> R.string.action_move_and_save
+                            initialAccount == null -> R.string.action_save
+                            else -> R.string.action_save_changes
+                        }
+                    ),
                     maxLines = 1,
                     softWrap = false
                 )
@@ -1994,7 +2022,7 @@ internal fun AddEditBankAccountDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", maxLines = 1, softWrap = false)
+                Text(stringResource(R.string.action_cancel), maxLines = 1, softWrap = false)
             }
         }
     )
@@ -2016,7 +2044,7 @@ private fun SetBalanceDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Update ${account.name}",
+                text = stringResource(R.string.set_balance_title, account.name),
                 fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -2025,14 +2053,14 @@ private fun SetBalanceDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Current balance: ${Formatters.formatCents(account.balanceCents)}",
+                    text = stringResource(R.string.manual_debt_current_balance, Formatters.formatCents(account.balanceCents)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 OutlinedTextField(
                     value = balanceText,
                     onValueChange = { balanceText = it },
-                    label = { Text("New Balance ($)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(stringResource(R.string.set_balance_new_label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     isError = parsed == null,
@@ -2041,8 +2069,8 @@ private fun SetBalanceDialog(
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
-                    label = { Text("Note (Optional)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    placeholder = { Text("Matched with bank app", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(stringResource(R.string.label_note_optional), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    placeholder = { Text(stringResource(R.string.set_balance_placeholder), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -2053,12 +2081,12 @@ private fun SetBalanceDialog(
                 enabled = parsed != null,
                 onClick = { onConfirm(parsed ?: account.balanceCents, note.trim()) }
             ) {
-                Text("Update", maxLines = 1, softWrap = false)
+                Text(stringResource(R.string.action_update), maxLines = 1, softWrap = false)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", maxLines = 1, softWrap = false)
+                Text(stringResource(R.string.action_cancel), maxLines = 1, softWrap = false)
             }
         }
     )
@@ -2080,7 +2108,7 @@ private fun QuickAdjustAccountDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Add or Subtract: ${account.name}",
+                text = stringResource(R.string.adjust_balance_title, account.name),
                 fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -2092,18 +2120,18 @@ private fun QuickAdjustAccountDialog(
                     FilterChip(
                         selected = isDeposit,
                         onClick = { isDeposit = true },
-                        label = { Text("+ Add Money", maxLines = 1, softWrap = false) }
+                        label = { Text(stringResource(R.string.adjust_balance_add), maxLines = 1, softWrap = false) }
                     )
                     FilterChip(
                         selected = !isDeposit,
                         onClick = { isDeposit = false },
-                        label = { Text("- Subtract Money", maxLines = 1, softWrap = false) }
+                        label = { Text(stringResource(R.string.adjust_balance_subtract), maxLines = 1, softWrap = false) }
                     )
                 }
                 OutlinedTextField(
                     value = amountText,
                     onValueChange = { amountText = it },
-                    label = { Text("Amount ($)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(stringResource(R.string.label_amount_dollars), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -2111,7 +2139,7 @@ private fun QuickAdjustAccountDialog(
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
-                    label = { Text("Note (Optional)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(stringResource(R.string.label_note_optional), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -2125,12 +2153,12 @@ private fun QuickAdjustAccountDialog(
                     onConfirm(if (isDeposit) amt else -amt, note.trim())
                 }
             ) {
-                Text("Apply", maxLines = 1, softWrap = false)
+                Text(stringResource(R.string.action_apply), maxLines = 1, softWrap = false)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", maxLines = 1, softWrap = false)
+                Text(stringResource(R.string.action_cancel), maxLines = 1, softWrap = false)
             }
         }
     )
@@ -2155,7 +2183,7 @@ private fun TransferAccountsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Transfer Between Accounts", fontWeight = FontWeight.Bold, maxLines = 2) },
+        title = { Text(stringResource(R.string.transfer_dialog_title), fontWeight = FontWeight.Bold, maxLines = 2) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ExposedDropdownMenuBox(
@@ -2167,7 +2195,7 @@ private fun TransferAccountsDialog(
                         onValueChange = {},
                         readOnly = true,
                         singleLine = true,
-                        label = { Text("From Account", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        label = { Text(stringResource(R.string.transfer_from_account), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = fromExpanded) },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2181,7 +2209,7 @@ private fun TransferAccountsDialog(
                             DropdownMenuItem(
                                 text = {
                                     Text(
-                                        "${acct.name} • ${acct.type.displayName} (${Formatters.formatCents(acct.balanceCents)})",
+                                        "${acct.name} • ${acct.type.localizedName()} (${Formatters.formatCents(acct.balanceCents)})",
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -2204,7 +2232,7 @@ private fun TransferAccountsDialog(
                         onValueChange = {},
                         readOnly = true,
                         singleLine = true,
-                        label = { Text("To Account", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        label = { Text(stringResource(R.string.transfer_to_account), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = toExpanded) },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2218,7 +2246,7 @@ private fun TransferAccountsDialog(
                             DropdownMenuItem(
                                 text = {
                                     Text(
-                                        "${acct.name} • ${acct.type.displayName} (${Formatters.formatCents(acct.balanceCents)})",
+                                        "${acct.name} • ${acct.type.localizedName()} (${Formatters.formatCents(acct.balanceCents)})",
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -2235,7 +2263,7 @@ private fun TransferAccountsDialog(
                 OutlinedTextField(
                     value = amountText,
                     onValueChange = { amountText = it },
-                    label = { Text("Amount ($)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(stringResource(R.string.label_amount_dollars), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -2244,7 +2272,7 @@ private fun TransferAccountsDialog(
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
-                    label = { Text("Note (Optional)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(stringResource(R.string.label_note_optional), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -2255,12 +2283,12 @@ private fun TransferAccountsDialog(
                 enabled = isValid,
                 onClick = { onConfirm(fromAccount, toAccount, parsed ?: 0L, note.trim()) }
             ) {
-                Text("Transfer", maxLines = 1, softWrap = false)
+                Text(stringResource(R.string.action_transfer), maxLines = 1, softWrap = false)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", maxLines = 1, softWrap = false)
+                Text(stringResource(R.string.action_cancel), maxLines = 1, softWrap = false)
             }
         }
     )
@@ -2280,6 +2308,7 @@ private fun AddEditSavingsGoalDialog(
     onSave: (SavingsGoalEntity) -> Unit
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val today = remember { LocalDate.now() }
 
     var name by remember(initialGoal) { mutableStateOf(initialGoal?.name ?: "") }
@@ -2321,7 +2350,7 @@ private fun AddEditSavingsGoalDialog(
         if (includeInPaycheckPlan && parsedTarget != null && parsedTarget > 0L) {
             val previewGoal = SavingsGoalEntity(
                 id = initialGoal?.id ?: -1L,
-                name = name.ifBlank { "Goal" },
+                name = name.ifBlank { resources.getString(R.string.label_goal) },
                 targetAmountCents = parsedTarget,
                 savedAmountCents = parsedSaved.coerceAtLeast(0L),
                 targetDateEpochDay = targetDate.toEpochDay(),
@@ -2343,7 +2372,7 @@ private fun AddEditSavingsGoalDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = if (initialGoal == null) "New Savings Goal" else "Edit Savings Goal",
+                text = stringResource(if (initialGoal == null) R.string.goal_dialog_new_title else R.string.goal_dialog_edit_title),
                 fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -2359,8 +2388,8 @@ private fun AddEditSavingsGoalDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Goal Name *", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    placeholder = { Text("Hawaii Vacation, Emergency Fund", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(stringResource(R.string.goal_name_required), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    placeholder = { Text(stringResource(R.string.goal_name_placeholder), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -2369,7 +2398,7 @@ private fun AddEditSavingsGoalDialog(
                     OutlinedTextField(
                         value = targetText,
                         onValueChange = { targetText = it },
-                        label = { Text("Target ($) *", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        label = { Text(stringResource(R.string.goal_target_required), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
@@ -2377,7 +2406,7 @@ private fun AddEditSavingsGoalDialog(
                     OutlinedTextField(
                         value = savedText,
                         onValueChange = { savedText = it },
-                        label = { Text("Saved ($)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        label = { Text(stringResource(R.string.goal_saved_dollars), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
@@ -2391,12 +2420,12 @@ private fun AddEditSavingsGoalDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Auto-budget per paycheck",
+                            text = stringResource(R.string.goal_auto_budget_title),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium
                         )
                         Text(
-                            text = "Calculates a suggested amount per paycheck toward a target date. Turn off for smaller goals you want to track manually.",
+                            text = stringResource(R.string.goal_auto_budget_desc),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -2421,7 +2450,7 @@ private fun AddEditSavingsGoalDialog(
                         Icon(AppIcons.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Target Date: ${Formatters.formatDate(targetDate)}",
+                            text = stringResource(R.string.label_target_date_value, Formatters.formatDate(targetDate)),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -2429,15 +2458,15 @@ private fun AddEditSavingsGoalDialog(
 
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(
-                            "+3 mo" to today.plusMonths(3),
-                            "+6 mo" to today.plusMonths(6),
-                            "+1 yr" to today.plusYears(1),
-                            "+2 yr" to today.plusYears(2)
-                        ).forEach { (label, presetDate) ->
+                            R.string.goal_preset_3m to today.plusMonths(3),
+                            R.string.goal_preset_6m to today.plusMonths(6),
+                            R.string.goal_preset_1y to today.plusYears(1),
+                            R.string.goal_preset_2y to today.plusYears(2)
+                        ).forEach { (labelRes, presetDate) ->
                             FilterChip(
                                 selected = targetDate == presetDate,
                                 onClick = { targetDate = presetDate },
-                                label = { Text(label, maxLines = 1, softWrap = false) }
+                                label = { Text(stringResource(labelRes), maxLines = 1, softWrap = false) }
                             )
                         }
                     }
@@ -2458,9 +2487,9 @@ private fun AddEditSavingsGoalDialog(
                             ) {
                                 Text(
                                     text = if (livePreview.paychecksUntilGoal > 0) {
-                                        "Save ${Formatters.formatCents(livePreview.suggestedPerCheckCents)} per paycheck"
+                                        stringResource(R.string.goal_card_save_per_check, Formatters.formatCents(livePreview.suggestedPerCheckCents))
                                     } else {
-                                        "Save ${Formatters.formatCents(livePreview.suggestedPerMonthCents)} per month"
+                                        stringResource(R.string.goal_card_save_per_month, Formatters.formatCents(livePreview.suggestedPerMonthCents))
                                     },
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
@@ -2468,9 +2497,17 @@ private fun AddEditSavingsGoalDialog(
                                 )
                                 Text(
                                     text = if (livePreview.paychecksUntilGoal > 0) {
-                                        "${Formatters.pluralize(livePreview.paychecksUntilGoal, "upcoming paycheck")} across ${Formatters.pluralize(livePreview.monthsUntilGoal, "month")} (${Formatters.formatCents(livePreview.suggestedPerMonthCents)}/mo)."
+                                        stringResource(
+                                            R.string.goal_preview_sub_checks,
+                                            pluralString(livePreview.paychecksUntilGoal, R.string.count_upcoming_paycheck_one, R.string.count_upcoming_paycheck_other),
+                                            pluralString(livePreview.monthsUntilGoal, R.string.count_month_one, R.string.count_month_other),
+                                            Formatters.formatCents(livePreview.suggestedPerMonthCents)
+                                        )
                                     } else {
-                                        "Add a Paycheck item to split this goal across ${Formatters.pluralize(livePreview.monthsUntilGoal, "month")}."
+                                        stringResource(
+                                            R.string.goal_preview_sub_add_paycheck,
+                                            pluralString(livePreview.monthsUntilGoal, R.string.count_month_one, R.string.count_month_other)
+                                        )
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -2481,18 +2518,19 @@ private fun AddEditSavingsGoalDialog(
                 }
 
                 if (sortedGoalAccounts.isNotEmpty()) {
+                    val noneLabel = stringResource(R.string.action_none)
                     ExposedDropdownMenuBox(
                         expanded = accountDropdownExpanded,
                         onExpandedChange = { accountDropdownExpanded = !accountDropdownExpanded }
                     ) {
                         OutlinedTextField(
                             value = linkedAccount?.let {
-                                "${it.name} (${it.type.displayName})"
-                            } ?: "None",
+                                "${it.name} (${it.type.localizedName()})"
+                            } ?: noneLabel,
                             onValueChange = {},
                             readOnly = true,
                             singleLine = true,
-                            label = { Text("Account Holding This Goal (Optional)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            label = { Text(stringResource(R.string.goal_holding_account_label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = accountDropdownExpanded) },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -2503,7 +2541,7 @@ private fun AddEditSavingsGoalDialog(
                             onDismissRequest = { accountDropdownExpanded = false }
                         ) {
                             DropdownMenuItem(
-                                text = { Text("None", maxLines = 1, softWrap = false) },
+                                text = { Text(noneLabel, maxLines = 1, softWrap = false) },
                                 onClick = {
                                     linkedAccountId = null
                                     accountDropdownExpanded = false
@@ -2513,7 +2551,7 @@ private fun AddEditSavingsGoalDialog(
                                 DropdownMenuItem(
                                     text = {
                                         Text(
-                                            "${acct.name} • ${acct.type.displayName} (${Formatters.formatCents(acct.balanceCents)})",
+                                            "${acct.name} • ${acct.type.localizedName()} (${Formatters.formatCents(acct.balanceCents)})",
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -2531,7 +2569,7 @@ private fun AddEditSavingsGoalDialog(
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = { Text("Notes (Optional)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(stringResource(R.string.label_notes_optional), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     maxLines = 2,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -2559,12 +2597,12 @@ private fun AddEditSavingsGoalDialog(
                     )
                 }
             ) {
-                Text(if (initialGoal == null) "Save" else "Save Changes", maxLines = 1, softWrap = false)
+                Text(stringResource(if (initialGoal == null) R.string.action_save else R.string.action_save_changes), maxLines = 1, softWrap = false)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", maxLines = 1, softWrap = false)
+                Text(stringResource(R.string.action_cancel), maxLines = 1, softWrap = false)
             }
         }
     )
@@ -2618,7 +2656,7 @@ private fun GoalContributionDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Update \"${goal.name}\"",
+                text = stringResource(R.string.goal_update_title, goal.name),
                 fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -2632,7 +2670,7 @@ private fun GoalContributionDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Saved ${Formatters.formatCents(goal.savedAmountCents)} of ${Formatters.formatCents(goal.targetAmountCents)}",
+                    text = stringResource(R.string.goal_saved_of_target, Formatters.formatCents(goal.savedAmountCents), Formatters.formatCents(goal.targetAmountCents)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2640,24 +2678,25 @@ private fun GoalContributionDialog(
                     FilterChip(
                         selected = isDeposit,
                         onClick = { isDeposit = true },
-                        label = { Text("+ Save Money", maxLines = 1, softWrap = false) }
+                        label = { Text(stringResource(R.string.goal_chip_save_money), maxLines = 1, softWrap = false) }
                     )
                     FilterChip(
                         selected = !isDeposit,
                         onClick = { isDeposit = false },
-                        label = { Text("- Withdraw", maxLines = 1, softWrap = false) }
+                        label = { Text(stringResource(R.string.goal_chip_withdraw), maxLines = 1, softWrap = false) }
                     )
                 }
                 OutlinedTextField(
                     value = amountText,
                     onValueChange = { amountText = it },
-                    label = { Text("Amount ($)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(stringResource(R.string.label_amount_dollars), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 if (sourceCandidates.isNotEmpty()) {
+                    val dontAdjustLabel = stringResource(R.string.goal_dont_adjust_account)
                     ExposedDropdownMenuBox(
                         expanded = sourceExpanded,
                         onExpandedChange = { sourceExpanded = !sourceExpanded }
@@ -2665,13 +2704,13 @@ private fun GoalContributionDialog(
                         OutlinedTextField(
                             value = selectedSource?.let {
                                 "${it.name} (${Formatters.formatCents(it.balanceCents)})"
-                            } ?: "Don't adjust another account",
+                            } ?: dontAdjustLabel,
                             onValueChange = {},
                             readOnly = true,
                             singleLine = true,
                             label = {
                                 Text(
-                                    text = if (isDeposit) "Move From Account (Optional)" else "Move Back To Account (Optional)",
+                                    text = stringResource(if (isDeposit) R.string.goal_move_from_account else R.string.goal_move_back_to_account),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -2686,7 +2725,7 @@ private fun GoalContributionDialog(
                             onDismissRequest = { sourceExpanded = false }
                         ) {
                             DropdownMenuItem(
-                                text = { Text("Don't adjust another account", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                text = { Text(dontAdjustLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 onClick = {
                                     sourceAccountId = null
                                     sourceExpanded = false
@@ -2696,7 +2735,7 @@ private fun GoalContributionDialog(
                                 DropdownMenuItem(
                                     text = {
                                         Text(
-                                            "${acct.name} • ${acct.type.displayName} (${Formatters.formatCents(acct.balanceCents)})",
+                                            "${acct.name} • ${acct.type.localizedName()} (${Formatters.formatCents(acct.balanceCents)})",
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -2719,12 +2758,12 @@ private fun GoalContributionDialog(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Also update ${linkedAccount.name}",
+                                text = stringResource(R.string.goal_also_update_linked, linkedAccount.name),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
-                                text = "Keeps your linked account balance in sync with this change.",
+                                text = stringResource(R.string.goal_also_update_linked_desc),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -2737,7 +2776,7 @@ private fun GoalContributionDialog(
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
-                    label = { Text("Note (Optional)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(stringResource(R.string.label_note_optional), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -2751,12 +2790,12 @@ private fun GoalContributionDialog(
                     onConfirm(if (isDeposit) amt else -amt, sourceAccountId, syncLinked, note.trim())
                 }
             ) {
-                Text("Apply", maxLines = 1, softWrap = false)
+                Text(stringResource(R.string.action_apply), maxLines = 1, softWrap = false)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", maxLines = 1, softWrap = false)
+                Text(stringResource(R.string.action_cancel), maxLines = 1, softWrap = false)
             }
         }
     )
@@ -2769,6 +2808,7 @@ private fun GoalHistoryDialog(
     onUndoContribution: (Long) -> Unit = {},
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     val finance = LocalFinanceColors.current
     var pendingUndo by remember { mutableStateOf<GoalContributionEntity?>(null) }
 
@@ -2777,7 +2817,7 @@ private fun GoalHistoryDialog(
         title = {
             Column {
                 Text(
-                    text = "${goal.name} Activity",
+                    text = stringResource(R.string.goal_activity_title, goal.name),
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -2791,7 +2831,7 @@ private fun GoalHistoryDialog(
         },
         text = {
             if (contributions.isEmpty()) {
-                Text("No savings logged yet.", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.goal_activity_empty), style = MaterialTheme.typography.bodyMedium)
             } else {
                 Column(
                     modifier = Modifier
@@ -2807,7 +2847,9 @@ private fun GoalHistoryDialog(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = item.note.ifBlank { if (item.amountCents >= 0L) "Saved" else "Withdrawal" },
+                                    text = item.note.ifBlank {
+                                        stringResource(if (item.amountCents >= 0L) R.string.label_saved else R.string.goal_withdrawal_default)
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 2,
@@ -2834,7 +2876,7 @@ private fun GoalHistoryDialog(
                             ) {
                                 Icon(
                                     AppIcons.Undo,
-                                    contentDescription = "Undo contribution",
+                                    contentDescription = stringResource(R.string.cd_undo_contribution),
                                     modifier = Modifier.size(16.dp),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -2847,7 +2889,7 @@ private fun GoalHistoryDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close", maxLines = 1, softWrap = false)
+                Text(stringResource(R.string.action_close), maxLines = 1, softWrap = false)
             }
         }
     )
@@ -2855,18 +2897,18 @@ private fun GoalHistoryDialog(
     pendingUndo?.let { item ->
         AlertDialog(
             onDismissRequest = { pendingUndo = null },
-            title = { Text("Undo Entry?", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.goal_undo_entry_title), fontWeight = FontWeight.Bold) },
             text = {
-                Text("Reverses ${Formatters.formatSignedCents(item.amountCents)} on \"${goal.name}\".")
+                Text(stringResource(R.string.goal_undo_entry_msg, Formatters.formatSignedCents(item.amountCents), goal.name))
             },
             confirmButton = {
                 Button(onClick = {
                     onUndoContribution(item.id)
                     pendingUndo = null
-                }) { Text("Undo") }
+                }) { Text(stringResource(R.string.action_undo)) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingUndo = null }) { Text("Cancel") }
+                TextButton(onClick = { pendingUndo = null }) { Text(stringResource(R.string.action_cancel)) }
             }
         )
     }

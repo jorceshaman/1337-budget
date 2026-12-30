@@ -1,6 +1,7 @@
 package com.danielsapps.budget1337.ui.components
 
 import android.app.DatePickerDialog
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -54,12 +55,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.danielsapps.budget1337.R
 import com.danielsapps.budget1337.data.local.BankAccountEntity
 import com.danielsapps.budget1337.data.local.BudgetItemEntity
 import com.danielsapps.budget1337.data.local.DebtEntity
@@ -81,17 +84,19 @@ import com.danielsapps.budget1337.export.ImportSourceType
 import com.danielsapps.budget1337.export.MergeTargetKind
 import com.danielsapps.budget1337.sync.SelectedSimpleFinItem
 import com.danielsapps.budget1337.sync.SimpleFinClient
+import com.danielsapps.budget1337.ui.i18n.asString
+import com.danielsapps.budget1337.ui.i18n.pluralString
 import com.danielsapps.budget1337.ui.theme.AppIcons
 import com.danielsapps.budget1337.ui.theme.LocalFinanceColors
 import java.time.DayOfWeek
 import java.time.LocalDate
 
-private enum class ReviewCategoryTab(val label: String) {
-    ITEMS("Bills & Income"),
-    ACCOUNTS("Accounts"),
-    DEBTS("Cards & Loans"),
-    PROMOS("0% Promos"),
-    GOALS("Goals")
+private enum class ReviewCategoryTab(@param:StringRes val labelRes: Int) {
+    ITEMS(R.string.review_tab_items),
+    ACCOUNTS(R.string.review_tab_accounts),
+    DEBTS(R.string.review_tab_debts),
+    PROMOS(R.string.review_tab_promos),
+    GOALS(R.string.review_tab_goals)
 }
 
 /**
@@ -172,13 +177,13 @@ fun ImportReviewDialog(
                         ),
                         navigationIcon = {
                             IconButton(onClick = onDismiss) {
-                                Icon(AppIcons.Close, contentDescription = "Close")
+                                Icon(AppIcons.Close, contentDescription = stringResource(R.string.cd_close))
                             }
                         },
                         title = {
                             Column {
                                 Text(
-                                    text = "Review ${draft.sourceType.displayName}",
+                                    text = stringResource(R.string.review_title, draft.sourceType.localizedName()),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -186,7 +191,7 @@ fun ImportReviewDialog(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = draft.sourceLabel,
+                                    text = draft.sourceLabelUiText?.asString() ?: draft.sourceLabel,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -203,7 +208,7 @@ fun ImportReviewDialog(
                                 modifier = Modifier.padding(end = 8.dp)
                             ) {
                                 Text(
-                                    text = "Import (${draft.selectedCount})",
+                                    text = stringResource(R.string.review_action_import_count, draft.selectedCount),
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -217,9 +222,10 @@ fun ImportReviewDialog(
                         .fillMaxSize()
                         .padding(padding)
                 ) {
-                    if (draft.summaryNote.isNotBlank()) {
+                    val resolvedSummary = draft.summaryNoteUiText?.asString() ?: draft.summaryNote
+                    if (resolvedSummary.isNotBlank()) {
                         Text(
-                            text = draft.summaryNote,
+                            text = resolvedSummary,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
@@ -251,7 +257,7 @@ fun ImportReviewDialog(
                             },
                             label = {
                                 Text(
-                                    if (allSelected) "Clear All" else "Select All",
+                                    stringResource(if (allSelected) R.string.action_clear_all else R.string.action_select_all),
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -283,7 +289,7 @@ fun ImportReviewDialog(
                                 },
                                 label = {
                                     Text(
-                                        "Update Matching (${draft.conflictCount})",
+                                        stringResource(R.string.review_action_update_matching, draft.conflictCount),
                                         maxLines = 1,
                                         softWrap = false
                                     )
@@ -312,7 +318,7 @@ fun ImportReviewDialog(
                                         )
                                     }
                                 },
-                                label = { Text("Keep Both as New", maxLines = 1, softWrap = false) }
+                                label = { Text(stringResource(R.string.review_action_keep_both), maxLines = 1, softWrap = false) }
                             )
 
                             AssistChip(
@@ -327,7 +333,7 @@ fun ImportReviewDialog(
                                         )
                                     }
                                 },
-                                label = { Text("Skip Matching", maxLines = 1, softWrap = false) }
+                                label = { Text(stringResource(R.string.review_action_skip_matching), maxLines = 1, softWrap = false) }
                             )
                         }
                     }
@@ -354,7 +360,7 @@ fun ImportReviewDialog(
                                     onClick = { selectedTab = tab },
                                     label = {
                                         Text(
-                                            text = "${tab.label} (${count.first}/${count.second})",
+                                            text = "${stringResource(tab.labelRes)} (${count.first}/${count.second})",
                                             maxLines = 1,
                                             softWrap = false
                                         )
@@ -367,7 +373,7 @@ fun ImportReviewDialog(
                     HorizontalDivider(modifier = Modifier.padding(top = 4.dp))
 
                     Text(
-                        text = "Check what to import. Tap any row to edit details or fix anything that looks off.",
+                        text = stringResource(R.string.review_hint),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
@@ -488,9 +494,9 @@ fun ImportReviewDialog(
 
     reclassifyingAccount?.let { acct ->
         QuickAccountCategoryDialog(
-            accountName = acct.name.ifBlank { "(Untitled account)" },
+            accountName = acct.name.ifBlank { stringResource(R.string.review_untitled_account) },
             currentCategory = UnifiedAccountCategory.Bank(acct.type),
-            subtitle = "Choose any of the 12 account categories. Switching to Cards & Loans moves this row automatically.",
+            subtitle = stringResource(R.string.review_reclassify_to_debt_sub),
             onDismiss = { reclassifyingAccount = null },
             onSelectCategory = { chosen ->
                 when (chosen) {
@@ -510,9 +516,9 @@ fun ImportReviewDialog(
 
     reclassifyingDebt?.let { debt ->
         QuickAccountCategoryDialog(
-            accountName = debt.name.ifBlank { "(Untitled card or loan)" },
+            accountName = debt.name.ifBlank { stringResource(R.string.review_untitled_debt) },
             currentCategory = UnifiedAccountCategory.Debt(debt.debtType),
-            subtitle = "Choose any of the 12 account categories. Switching to Cash, Savings & Investments moves this row automatically.",
+            subtitle = stringResource(R.string.review_reclassify_to_bank_sub),
             onDismiss = { reclassifyingDebt = null },
             onSelectCategory = { chosen ->
                 when (chosen) {
@@ -535,8 +541,8 @@ fun ImportReviewDialog(
             SimpleFinClient.decodeTransactionsJson(acct.simpleFinTransactionsJson)
         }
         SimpleFinAccountItemsDialog(
-            accountName = acct.name.ifBlank { "Account" },
-            categoryLabel = acct.type.displayName,
+            accountName = acct.name.ifBlank { stringResource(R.string.review_fallback_account) },
+            categoryLabel = acct.type.localizedName(),
             balanceCents = acct.balanceCents,
             isDebtAccount = false,
             isSimpleFinSynced = acct.simpleFinAccountId != null,
@@ -558,8 +564,8 @@ fun ImportReviewDialog(
             SimpleFinClient.decodeTransactionsJson(debt.simpleFinTransactionsJson)
         }
         SimpleFinAccountItemsDialog(
-            accountName = debt.name.ifBlank { "Card / Loan" },
-            categoryLabel = debt.debtType.displayName,
+            accountName = debt.name.ifBlank { stringResource(R.string.review_fallback_debt) },
+            categoryLabel = debt.debtType.localizedName(),
             balanceCents = debt.currentBalanceCents,
             isDebtAccount = true,
             isSimpleFinSynced = debt.simpleFinAccountId != null,
@@ -578,7 +584,7 @@ fun ImportReviewDialog(
 
     associatingAccount?.let { acct ->
         PickExistingMergeTargetDialog(
-            importedName = acct.name.ifBlank { "SimpleFIN Account" },
+            importedName = acct.name.ifBlank { stringResource(R.string.review_fallback_sfin_account) },
             currentTargetKind = acct.conflictExistingId?.let { acct.conflictExistingKind ?: MergeTargetKind.BANK_ACCOUNT },
             currentTargetId = acct.conflictExistingId,
             existingAccounts = existingAccounts,
@@ -594,7 +600,7 @@ fun ImportReviewDialog(
 
     associatingDebt?.let { debt ->
         PickExistingMergeTargetDialog(
-            importedName = debt.name.ifBlank { "SimpleFIN Card / Loan" },
+            importedName = debt.name.ifBlank { stringResource(R.string.review_fallback_sfin_debt) },
             currentTargetKind = debt.conflictExistingId?.let { debt.conflictExistingKind ?: MergeTargetKind.DEBT },
             currentTargetId = debt.conflictExistingId,
             existingAccounts = existingAccounts,
@@ -617,6 +623,7 @@ private fun ConflictBadgeRow(
     onToggleResolution: () -> Unit
 ) {
     val finance = LocalFinanceColors.current
+    val resolvedExisting = existingName ?: stringResource(R.string.review_conflict_entry_fallback)
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -633,9 +640,9 @@ private fun ConflictBadgeRow(
             Spacer(modifier = Modifier.width(4.dp))
             Text(
                 text = if (isSimpleFinMerge && resolution == ConflictResolutionMode.OVERWRITE_EXISTING) {
-                    "Merging into \"${existingName ?: "entry"}\" (SimpleFIN values kept)"
+                    stringResource(R.string.review_conflict_merging, resolvedExisting)
                 } else {
-                    "Matches existing \"${existingName ?: "entry"}\""
+                    stringResource(R.string.review_conflict_matches, resolvedExisting)
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = finance.warning,
@@ -649,9 +656,9 @@ private fun ConflictBadgeRow(
             label = {
                 Text(
                     text = if (isSimpleFinMerge && resolution == ConflictResolutionMode.OVERWRITE_EXISTING) {
-                        "Merge (SimpleFIN Wins)"
+                        stringResource(R.string.review_conflict_merge_chip)
                     } else {
-                        resolution.label
+                        resolution.localizedName()
                     },
                     style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
@@ -678,10 +685,10 @@ private fun ImportItemRow(
     var intervalText by remember(item.key) { mutableStateOf(item.interval.toString()) }
 
     val scheduleSubtitle = when (item.frequency) {
-        RecurrenceFrequency.ONE_TIME -> "One-Time (${Formatters.formatDate(startDate)})"
-        RecurrenceFrequency.WEEKLY -> "${item.frequency.displayName} (${Formatters.dayOfWeekName(item.dayOfWeek, short = true)})"
-        RecurrenceFrequency.MONTHLY -> "${item.frequency.displayName} (Day ${item.dayOfMonth})"
-        RecurrenceFrequency.YEARLY -> "${item.frequency.displayName} (${Formatters.monthName(item.monthOfYear, short = true)} ${item.dayOfMonth})"
+        RecurrenceFrequency.ONE_TIME -> stringResource(R.string.item_schedule_one_time_paren, Formatters.formatDate(startDate))
+        RecurrenceFrequency.WEEKLY -> stringResource(R.string.item_schedule_weekly_paren, item.frequency.localizedName(), Formatters.dayOfWeekName(item.dayOfWeek, short = true))
+        RecurrenceFrequency.MONTHLY -> stringResource(R.string.item_schedule_monthly_paren, item.frequency.localizedName(), item.dayOfMonth)
+        RecurrenceFrequency.YEARLY -> stringResource(R.string.item_schedule_yearly_paren, item.frequency.localizedName(), Formatters.monthName(item.monthOfYear, short = true), item.dayOfMonth)
     }
 
     Card(
@@ -705,7 +712,7 @@ private fun ImportItemRow(
                 )
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
-                        text = item.title.ifBlank { "(Untitled item)" },
+                        text = item.title.ifBlank { stringResource(R.string.review_untitled_item) },
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 2,
@@ -717,7 +724,7 @@ private fun ImportItemRow(
                         itemVerticalAlignment = Alignment.CenterVertically
                     ) {
                         TappableCategoryBadge(
-                            text = item.kind.displayName,
+                            text = item.kind.localizedName(),
                             containerColor = accent.copy(alpha = 0.14f),
                             contentColor = accent,
                             onClick = {
@@ -745,7 +752,7 @@ private fun ImportItemRow(
                 )
                 Icon(
                     imageVector = if (expanded) AppIcons.ExpandLess else AppIcons.ExpandMore,
-                    contentDescription = "Edit row",
+                    contentDescription = stringResource(R.string.cd_edit_row),
                     modifier = Modifier.padding(start = 4.dp)
                 )
             }
@@ -774,7 +781,7 @@ private fun ImportItemRow(
                     OutlinedTextField(
                         value = item.title,
                         onValueChange = { onChange(item.copy(title = it)) },
-                        label = { Text("Name *", maxLines = 1, softWrap = false) },
+                        label = { Text(stringResource(R.string.label_name_required), maxLines = 1, softWrap = false) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -787,7 +794,7 @@ private fun ImportItemRow(
                                     onChange(item.copy(amountCents = cents))
                                 }
                             },
-                            label = { Text("Amount ($) *", maxLines = 1, softWrap = false) },
+                            label = { Text(stringResource(R.string.label_amount_required), maxLines = 1, softWrap = false) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
                             modifier = Modifier.weight(1f)
@@ -795,7 +802,7 @@ private fun ImportItemRow(
                         OutlinedTextField(
                             value = item.category,
                             onValueChange = { onChange(item.copy(category = it)) },
-                            label = { Text("Category", maxLines = 1, softWrap = false) },
+                            label = { Text(stringResource(R.string.label_category), maxLines = 1, softWrap = false) },
                             singleLine = true,
                             modifier = Modifier.weight(1f)
                         )
@@ -805,7 +812,7 @@ private fun ImportItemRow(
                             FilterChip(
                                 selected = item.kind == k,
                                 onClick = { onChange(item.copy(kind = k)) },
-                                label = { Text(k.displayName, maxLines = 1, softWrap = false) }
+                                label = { Text(k.localizedName(), maxLines = 1, softWrap = false) }
                             )
                         }
                     }
@@ -832,7 +839,7 @@ private fun ImportItemRow(
                                     }
                                     onChange(synced)
                                 },
-                                label = { Text(f.displayName, maxLines = 1, softWrap = false) }
+                                label = { Text(f.localizedName(), maxLines = 1, softWrap = false) }
                             )
                         }
                     }
@@ -864,9 +871,9 @@ private fun ImportItemRow(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = if (item.frequency == RecurrenceFrequency.ONE_TIME) {
-                                "Date: ${Formatters.formatDate(startDate)}"
+                                stringResource(R.string.label_date_value, Formatters.formatDate(startDate))
                             } else {
-                                "First Due Date: ${Formatters.formatDate(startDate)}"
+                                stringResource(R.string.label_first_due_date_value, Formatters.formatDate(startDate))
                             },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -919,7 +926,7 @@ private fun ImportItemRow(
                                             )
                                         }
                                     },
-                                    label = { Text("Day (1-31)", maxLines = 1, softWrap = false) },
+                                    label = { Text(stringResource(R.string.review_day_1_31), maxLines = 1, softWrap = false) },
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     singleLine = true,
                                     modifier = Modifier.weight(1f)
@@ -937,10 +944,10 @@ private fun ImportItemRow(
                                 label = {
                                     Text(
                                         text = when (item.frequency) {
-                                            RecurrenceFrequency.WEEKLY -> "Every N wks"
-                                            RecurrenceFrequency.MONTHLY -> "Every N mos"
-                                            RecurrenceFrequency.YEARLY -> "Every N yrs"
-                                            RecurrenceFrequency.ONE_TIME -> "Every N"
+                                            RecurrenceFrequency.WEEKLY -> stringResource(R.string.review_every_n_wks)
+                                            RecurrenceFrequency.MONTHLY -> stringResource(R.string.review_every_n_mos)
+                                            RecurrenceFrequency.YEARLY -> stringResource(R.string.review_every_n_yrs)
+                                            RecurrenceFrequency.ONE_TIME -> stringResource(R.string.review_every_n)
                                         },
                                         maxLines = 1,
                                         softWrap = false
@@ -1000,7 +1007,7 @@ private fun ImportAccountRow(
                 )
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
-                        text = account.name.ifBlank { "(Untitled account)" },
+                        text = account.name.ifBlank { stringResource(R.string.review_untitled_account) },
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 2,
@@ -1012,16 +1019,20 @@ private fun ImportAccountRow(
                         itemVerticalAlignment = Alignment.CenterVertically
                     ) {
                         TappableCategoryBadge(
-                            text = account.type.displayName,
+                            text = account.type.localizedName(),
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                             onClick = onOpenCategoryPicker
                         )
+                        val holdingStr = if (holdingsCount > 0) {
+                            pluralString(holdingsCount, R.string.count_holding_one, R.string.count_holding_other)
+                        } else null
+                        val availStr = account.availableBalanceCents?.takeIf { it != account.balanceCents }?.let {
+                            stringResource(R.string.review_avail_short, Formatters.formatCents(it))
+                        }
                         val extras = buildList {
-                            if (holdingsCount > 0) add(Formatters.pluralize(holdingsCount, "holding"))
-                            account.availableBalanceCents?.let { avail ->
-                                if (avail != account.balanceCents) add("Avail ${Formatters.formatCents(avail)}")
-                            }
+                            if (holdingStr != null) add(holdingStr)
+                            if (availStr != null) add(availStr)
                             if (account.notes.isNotBlank()) add(account.notes)
                         }.joinToString(" • ")
                         if (extras.isNotBlank()) {
@@ -1045,7 +1056,7 @@ private fun ImportAccountRow(
                 )
                 Icon(
                     imageVector = if (expanded) AppIcons.ExpandLess else AppIcons.ExpandMore,
-                    contentDescription = "Edit account",
+                    contentDescription = stringResource(R.string.cd_edit_account),
                     modifier = Modifier.padding(start = 4.dp)
                 )
             }
@@ -1068,9 +1079,12 @@ private fun ImportAccountRow(
                             label = {
                                 Text(
                                     text = if (account.hasConflict) {
-                                        "Merge: ${account.conflictExistingName ?: "Existing"}"
+                                        stringResource(
+                                            R.string.review_merge_target_chip,
+                                            account.conflictExistingName ?: stringResource(R.string.review_existing_fallback)
+                                        )
                                     } else {
-                                        "Link to Existing…"
+                                        stringResource(R.string.review_link_to_existing)
                                     },
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -1090,9 +1104,9 @@ private fun ImportAccountRow(
                             },
                             label = {
                                 val label = when {
-                                    txCount > 0 && holdingsCount > 0 -> "View Items ($txCount) & Holdings ($holdingsCount)"
-                                    txCount > 0 -> "View Items ($txCount)"
-                                    else -> "View Holdings ($holdingsCount)"
+                                    txCount > 0 && holdingsCount > 0 -> stringResource(R.string.review_view_items_and_holdings, txCount, holdingsCount)
+                                    txCount > 0 -> stringResource(R.string.review_view_items, txCount)
+                                    else -> stringResource(R.string.review_view_holdings, holdingsCount)
                                 }
                                 Text(label, maxLines = 1, softWrap = false)
                             }
@@ -1126,7 +1140,7 @@ private fun ImportAccountRow(
                     OutlinedTextField(
                         value = account.name,
                         onValueChange = { onChange(account.copy(name = it)) },
-                        label = { Text("Account Name *", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        label = { Text(stringResource(R.string.acct_dialog_name_required), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1138,7 +1152,7 @@ private fun ImportAccountRow(
                                 onChange(account.copy(balanceCents = cents))
                             }
                         },
-                        label = { Text("Balance ($)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        label = { Text(stringResource(R.string.label_balance_dollars), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -1202,7 +1216,7 @@ private fun ImportDebtRow(
                 )
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
-                        text = debt.name.ifBlank { "(Untitled card or loan)" },
+                        text = debt.name.ifBlank { stringResource(R.string.review_untitled_debt) },
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 2,
@@ -1214,13 +1228,17 @@ private fun ImportDebtRow(
                         itemVerticalAlignment = Alignment.CenterVertically
                     ) {
                         TappableCategoryBadge(
-                            text = debt.debtType.displayName,
+                            text = debt.debtType.localizedName(),
                             containerColor = finance.expense.copy(alpha = 0.14f),
                             contentColor = finance.expense,
                             onClick = onOpenCategoryPicker
                         )
                         Text(
-                            text = "APR ${Formatters.formatApr(debt.aprBasisPoints)} • Min ${Formatters.formatCents(debt.minimumPaymentCents)}",
+                            text = stringResource(
+                                R.string.review_debt_apr_min,
+                                Formatters.formatApr(debt.aprBasisPoints),
+                                Formatters.formatCents(debt.minimumPaymentCents)
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -1238,7 +1256,7 @@ private fun ImportDebtRow(
                 )
                 Icon(
                     imageVector = if (expanded) AppIcons.ExpandLess else AppIcons.ExpandMore,
-                    contentDescription = "Edit card or loan",
+                    contentDescription = stringResource(R.string.cd_edit_card_or_loan),
                     modifier = Modifier.padding(start = 4.dp)
                 )
             }
@@ -1261,9 +1279,12 @@ private fun ImportDebtRow(
                             label = {
                                 Text(
                                     text = if (debt.hasConflict) {
-                                        "Merge: ${debt.conflictExistingName ?: "Existing"}"
+                                        stringResource(
+                                            R.string.review_merge_target_chip,
+                                            debt.conflictExistingName ?: stringResource(R.string.review_existing_fallback)
+                                        )
                                     } else {
-                                        "Link to Existing…"
+                                        stringResource(R.string.review_link_to_existing)
                                     },
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -1282,7 +1303,11 @@ private fun ImportDebtRow(
                                 )
                             },
                             label = {
-                                val label = if (txCount > 0) "View Items ($txCount)" else "View Holdings ($holdingsCount)"
+                                val label = if (txCount > 0) {
+                                    stringResource(R.string.review_view_items, txCount)
+                                } else {
+                                    stringResource(R.string.review_view_holdings, holdingsCount)
+                                }
                                 Text(label, maxLines = 1, softWrap = false)
                             }
                         )
@@ -1315,7 +1340,7 @@ private fun ImportDebtRow(
                     OutlinedTextField(
                         value = debt.name,
                         onValueChange = { onChange(debt.copy(name = it)) },
-                        label = { Text("Card or Loan Name *", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        label = { Text(stringResource(R.string.review_debt_name_required), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1355,7 +1380,7 @@ private fun ImportDebtRow(
                                     )
                                 }
                             },
-                            label = { Text("Balance ($)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            label = { Text(stringResource(R.string.label_balance_dollars), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
                             modifier = Modifier.weight(1f)
@@ -1368,7 +1393,7 @@ private fun ImportDebtRow(
                                     onChange(debt.copy(aprBasisPoints = bps))
                                 }
                             },
-                            label = { Text("APR (%)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            label = { Text(stringResource(R.string.label_apr_percent), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
                             modifier = Modifier.weight(1f)
@@ -1382,7 +1407,7 @@ private fun ImportDebtRow(
                                 onChange(debt.copy(minimumPaymentCents = cents))
                             }
                         },
-                        label = { Text("Minimum Payment ($)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        label = { Text(stringResource(R.string.review_min_payment_dollars), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -1426,14 +1451,19 @@ private fun ImportPromoRow(
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = promo.name.ifBlank { "(Untitled 0% promo)" },
+                        text = promo.name.ifBlank { stringResource(R.string.review_untitled_promo) },
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${promo.parentDebtName} • ${promo.financingMonths} mo • ends ${LocalDate.ofEpochDay(promo.promoEndDateEpochDay)}",
+                        text = stringResource(
+                            R.string.review_promo_meta,
+                            promo.parentDebtName,
+                            promo.financingMonths,
+                            LocalDate.ofEpochDay(promo.promoEndDateEpochDay).toString()
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
@@ -1450,7 +1480,7 @@ private fun ImportPromoRow(
                 )
                 Icon(
                     imageVector = if (expanded) AppIcons.ExpandLess else AppIcons.ExpandMore,
-                    contentDescription = "Edit promo",
+                    contentDescription = stringResource(R.string.cd_edit_promo),
                     modifier = Modifier.padding(start = 4.dp)
                 )
             }
@@ -1479,14 +1509,14 @@ private fun ImportPromoRow(
                     OutlinedTextField(
                         value = promo.parentDebtName,
                         onValueChange = { onChange(promo.copy(parentDebtName = it)) },
-                        label = { Text("Parent Card / Debt *", maxLines = 1, softWrap = false) },
+                        label = { Text(stringResource(R.string.review_promo_parent_required), maxLines = 1, softWrap = false) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = promo.name,
                         onValueChange = { onChange(promo.copy(name = it)) },
-                        label = { Text("Promo Plan Name *", maxLines = 1, softWrap = false) },
+                        label = { Text(stringResource(R.string.review_promo_name_required), maxLines = 1, softWrap = false) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1499,7 +1529,7 @@ private fun ImportPromoRow(
                                     onChange(promo.copy(currentBalanceCents = cents, originalBalanceCents = maxOf(cents, promo.originalBalanceCents)))
                                 }
                             },
-                            label = { Text("Balance ($)", maxLines = 1, softWrap = false) },
+                            label = { Text(stringResource(R.string.label_balance_dollars), maxLines = 1, softWrap = false) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
                             modifier = Modifier.weight(1f)
@@ -1515,7 +1545,7 @@ private fun ImportPromoRow(
                                     onChange(promo.copy(financingMonths = m, promoEndDateEpochDay = newEnd.toEpochDay()))
                                 }
                             },
-                            label = { Text("Term (mo)", maxLines = 1, softWrap = false) },
+                            label = { Text(stringResource(R.string.review_promo_term_mo), maxLines = 1, softWrap = false) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             modifier = Modifier.weight(1f)
@@ -1529,7 +1559,7 @@ private fun ImportPromoRow(
                                 onChange(promo.copy(promoEndDateEpochDay = d.toEpochDay()))
                             }
                         },
-                        label = { Text("Promo End Date (YYYY-MM-DD)", maxLines = 1, softWrap = false) },
+                        label = { Text(stringResource(R.string.review_promo_end_date_label), maxLines = 1, softWrap = false) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1539,7 +1569,7 @@ private fun ImportPromoRow(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Create a monthly budget item for this promo",
+                            text = stringResource(R.string.review_promo_create_budget_item),
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.weight(1f)
                         )
@@ -1587,7 +1617,7 @@ private fun ImportGoalRow(
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = goal.name.ifBlank { "(Untitled goal)" },
+                        text = goal.name.ifBlank { stringResource(R.string.review_untitled_goal) },
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 2,
@@ -1595,9 +1625,16 @@ private fun ImportGoalRow(
                     )
                     Text(
                         text = if (goal.includeInPaycheckPlan) {
-                            "Saved ${Formatters.formatCents(goal.savedAmountCents)} • Target ${LocalDate.ofEpochDay(goal.targetDateEpochDay)}"
+                            stringResource(
+                                R.string.review_goal_meta_plan,
+                                Formatters.formatCents(goal.savedAmountCents),
+                                LocalDate.ofEpochDay(goal.targetDateEpochDay).toString()
+                            )
                         } else {
-                            "Saved ${Formatters.formatCents(goal.savedAmountCents)} • Manual goal"
+                            stringResource(
+                                R.string.review_goal_meta_manual,
+                                Formatters.formatCents(goal.savedAmountCents)
+                            )
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1615,7 +1652,7 @@ private fun ImportGoalRow(
                 )
                 Icon(
                     imageVector = if (expanded) AppIcons.ExpandLess else AppIcons.ExpandMore,
-                    contentDescription = "Edit goal",
+                    contentDescription = stringResource(R.string.cd_edit_goal),
                     modifier = Modifier.padding(start = 4.dp)
                 )
             }
@@ -1644,7 +1681,7 @@ private fun ImportGoalRow(
                     OutlinedTextField(
                         value = goal.name,
                         onValueChange = { onChange(goal.copy(name = it)) },
-                        label = { Text("Goal Name *", maxLines = 1, softWrap = false) },
+                        label = { Text(stringResource(R.string.goal_name_required), maxLines = 1, softWrap = false) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1657,7 +1694,7 @@ private fun ImportGoalRow(
                                     onChange(goal.copy(targetAmountCents = cents))
                                 }
                             },
-                            label = { Text("Target ($) *", maxLines = 1, softWrap = false) },
+                            label = { Text(stringResource(R.string.goal_target_required), maxLines = 1, softWrap = false) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
                             modifier = Modifier.weight(1f)
@@ -1670,7 +1707,7 @@ private fun ImportGoalRow(
                                     onChange(goal.copy(savedAmountCents = cents))
                                 }
                             },
-                            label = { Text("Saved ($)", maxLines = 1, softWrap = false) },
+                            label = { Text(stringResource(R.string.goal_saved_dollars), maxLines = 1, softWrap = false) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
                             modifier = Modifier.weight(1f)
@@ -1683,12 +1720,12 @@ private fun ImportGoalRow(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Auto-budget per paycheck",
+                                text = stringResource(R.string.goal_auto_budget_title),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
-                                text = "Turn off for smaller goals tracked manually.",
+                                text = stringResource(R.string.review_goal_manual_hint),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1708,7 +1745,7 @@ private fun ImportGoalRow(
                                     onChange(goal.copy(targetDateEpochDay = d.toEpochDay()))
                                 }
                             },
-                            label = { Text("Target Date (YYYY-MM-DD)", maxLines = 1, softWrap = false) },
+                            label = { Text(stringResource(R.string.review_goal_target_date_label), maxLines = 1, softWrap = false) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -1738,7 +1775,7 @@ private fun PickExistingMergeTargetDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Associate with Existing Account",
+                text = stringResource(R.string.review_assoc_title),
                 fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -1753,7 +1790,7 @@ private fun PickExistingMergeTargetDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "Choose an existing account or card/loan to merge with \"$importedName\". If information conflicts, the imported SimpleFIN details will be kept while preserving your linked bills, goals, promos, and history.",
+                    text = stringResource(R.string.review_assoc_desc, importedName),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1791,12 +1828,12 @@ private fun PickExistingMergeTargetDialog(
                         Spacer(modifier = Modifier.width(6.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Import as New Account (Don't Merge)",
+                                text = stringResource(R.string.review_assoc_import_new_title),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "Keep separate from existing accounts",
+                                text = stringResource(R.string.review_assoc_import_new_desc),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1804,6 +1841,7 @@ private fun PickExistingMergeTargetDialog(
                     }
                 }
 
+                val alreadySfinSuffix = stringResource(R.string.review_assoc_already_sfin)
                 @Composable
                 fun renderTargetRow(
                     title: String,
@@ -1847,7 +1885,7 @@ private fun PickExistingMergeTargetDialog(
                                         append(typeDisplayName)
                                         append(" • ")
                                         append(Formatters.formatCents(balanceCents))
-                                        if (alreadyLinked) append(" • Already SimpleFIN linked")
+                                        if (alreadyLinked) append(alreadySfinSuffix)
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (alreadyLinked) finance.warning else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1863,7 +1901,7 @@ private fun PickExistingMergeTargetDialog(
                 fun renderAccountsSection() {
                     if (existingAccounts.isNotEmpty()) {
                         Text(
-                            text = "Bank, Savings & Investment Accounts",
+                            text = stringResource(R.string.review_assoc_bank_section),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
@@ -1872,7 +1910,7 @@ private fun PickExistingMergeTargetDialog(
                         existingAccounts.forEach { acc ->
                             renderTargetRow(
                                 title = acc.name,
-                                typeDisplayName = acc.type.displayName,
+                                typeDisplayName = acc.type.localizedName(),
                                 balanceCents = acc.balanceCents,
                                 alreadyLinked = acc.isSimpleFinSynced,
                                 isSelected = selectedKind == MergeTargetKind.BANK_ACCOUNT && selectedId == acc.id,
@@ -1889,7 +1927,7 @@ private fun PickExistingMergeTargetDialog(
                 fun renderDebtsSection() {
                     if (existingDebts.isNotEmpty()) {
                         Text(
-                            text = "Cards & Loans",
+                            text = stringResource(R.string.picker_cards_and_loans),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
@@ -1898,7 +1936,7 @@ private fun PickExistingMergeTargetDialog(
                         existingDebts.forEach { d ->
                             renderTargetRow(
                                 title = d.name,
-                                typeDisplayName = d.debtType.displayName,
+                                typeDisplayName = d.debtType.localizedName(),
                                 balanceCents = d.currentBalanceCents,
                                 alreadyLinked = d.isSimpleFinSynced,
                                 isSelected = selectedKind == MergeTargetKind.DEBT && selectedId == d.id,
@@ -1923,7 +1961,7 @@ private fun PickExistingMergeTargetDialog(
         confirmButton = {
             Button(onClick = { onSelect(selectedKind, selectedId) }) {
                 Text(
-                    text = if (selectedId != null) "Associate & Merge" else "Import as New",
+                    text = stringResource(if (selectedId != null) R.string.review_assoc_confirm_merge else R.string.review_assoc_confirm_new),
                     maxLines = 1,
                     softWrap = false
                 )
@@ -1931,7 +1969,7 @@ private fun PickExistingMergeTargetDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", maxLines = 1, softWrap = false)
+                Text(stringResource(R.string.action_cancel), maxLines = 1, softWrap = false)
             }
         }
     )

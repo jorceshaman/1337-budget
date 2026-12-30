@@ -9,6 +9,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import com.danielsapps.budget1337.ui.i18n.AppLocaleManager
 
 @Immutable
 data class FinanceColors(
@@ -95,8 +99,17 @@ fun _1337BudgetTheme(
     val useDark = isDarkForThemeMode(themeMode)
     val colorScheme = if (useDark) OledDarkColorScheme else LightColorScheme
     val financeColors = if (useDark) OledDarkFinanceColors else LightFinanceColors
+    val currentLocale = LocalConfiguration.current.locales[0]
+    val layoutDirection = if (AppLocaleManager.isRtlLocale(currentLocale)) {
+        LayoutDirection.Rtl
+    } else {
+        LayoutDirection.Ltr
+    }
 
-    CompositionLocalProvider(LocalFinanceColors provides financeColors) {
+    CompositionLocalProvider(
+        LocalFinanceColors provides financeColors,
+        LocalLayoutDirection provides layoutDirection
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,

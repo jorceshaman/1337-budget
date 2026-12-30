@@ -1,5 +1,7 @@
 package com.danielsapps.budget1337.export
 
+import android.content.Context
+import com.danielsapps.budget1337.R
 import com.danielsapps.budget1337.data.local.BankAccountEntity
 import com.danielsapps.budget1337.data.local.BudgetItemEntity
 import com.danielsapps.budget1337.data.local.DebtEntity
@@ -11,6 +13,10 @@ import com.danielsapps.budget1337.data.model.ItemKind
 import com.danielsapps.budget1337.data.model.MonthlyScheduleMode
 import com.danielsapps.budget1337.data.model.RecurrenceFrequency
 import com.danielsapps.budget1337.domain.Formatters
+import com.danielsapps.budget1337.ui.i18n.AppLocaleManager
+import com.danielsapps.budget1337.ui.i18n.LocalizedException
+import com.danielsapps.budget1337.ui.i18n.UiText
+import com.danielsapps.budget1337.ui.i18n.pluralUiText
 import org.w3c.dom.Element
 import java.io.ByteArrayInputStream
 import java.math.BigDecimal
@@ -91,6 +97,160 @@ object SpreadsheetImporter {
         DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern("MMMM d, yyyy").toFormatter(Locale.US)
     )
 
+    private val ALIAS_RESOURCES: List<Pair<Int, String>> = listOf(
+        R.string.export_sheet_summary to "summary",
+        R.string.export_sheet_schedule to "monthly schedule",
+        R.string.export_sheet_paycheck_plan to "paycheck plan",
+        R.string.export_sheet_accounts_goals to "accounts & goals",
+        R.string.export_sheet_budget_rules to "budget rules",
+        R.string.export_sheet_debts_apr to "debts & apr",
+        R.string.export_report_title to "1337 budgeting",
+        R.string.export_col_metric to "metric",
+        R.string.export_col_amount to "amount",
+        R.string.export_col_date to "date",
+        R.string.export_col_title to "title",
+        R.string.export_col_item to "item",
+        R.string.export_col_type to "type",
+        R.string.export_col_category to "category",
+        R.string.export_col_status to "status",
+        R.string.export_col_linked_account to "linked account",
+        R.string.export_col_linked_debt to "linked debt",
+        R.string.export_col_income to "income",
+        R.string.export_col_bill_debt to "bill / debt",
+        R.string.export_row_totals to "totals",
+        R.string.export_row_total_assets to "total",
+        R.string.export_col_paycheck_date to "paycheck date",
+        R.string.export_col_paycheck to "paycheck",
+        R.string.export_col_entry_bill_goal to "entry / bill / goal",
+        R.string.export_col_entry_bill_goal_csv to "bill / goal",
+        R.string.export_col_due_goal_date to "due / goal date",
+        R.string.export_col_due_date to "due date",
+        R.string.export_col_split to "split",
+        R.string.export_col_action_note to "action / save note",
+        R.string.export_col_action_note_short to "action note",
+        R.string.export_before_first_check to "before 1st check",
+        R.string.export_gross_paycheck to "gross paycheck",
+        R.string.export_leftover_breathing to "leftover",
+        R.string.export_col_account to "account",
+        R.string.export_col_account_name to "account name",
+        R.string.export_col_current_balance to "current balance",
+        R.string.export_col_available_balance to "available balance",
+        R.string.export_col_notes to "notes",
+        R.string.export_col_savings_goal to "savings goal",
+        R.string.export_col_target_date to "target date",
+        R.string.export_col_target_amount to "target amount",
+        R.string.export_col_target to "target",
+        R.string.export_col_saved to "saved",
+        R.string.export_col_remaining to "remaining",
+        R.string.export_col_checks_left to "checks left",
+        R.string.export_col_suggested_per_check to "suggested / check",
+        R.string.export_col_linked_savings_account to "linked savings account",
+        R.string.export_col_frequency to "frequency",
+        R.string.export_col_schedule to "schedule",
+        R.string.export_col_paycheck_split to "paycheck split",
+        R.string.export_col_auto_adjust_debt to "auto-adjust debt",
+        R.string.export_col_active to "active",
+        R.string.export_col_debt_name to "debt name",
+        R.string.export_col_debt_type to "debt type",
+        R.string.export_col_original_balance to "original balance",
+        R.string.export_col_apr to "apr",
+        R.string.export_col_apr_percent to "apr %",
+        R.string.export_col_est_monthly_interest to "est. monthly interest",
+        R.string.export_col_est_monthly_interest_csv to "est monthly interest",
+        R.string.export_col_min_payment to "minimum payment",
+        R.string.export_col_auto_monthly_interest to "auto monthly interest",
+        R.string.export_col_auto_interest_csv to "auto interest",
+        R.string.export_col_interest_day to "interest day",
+        R.string.export_col_linked_recurring_items to "linked recurring items",
+        R.string.export_col_card_parent_debt to "card / parent debt",
+        R.string.export_col_card to "card",
+        R.string.export_col_special_financing_promo to "special financing promo",
+        R.string.export_col_promo_name to "promo name",
+        R.string.export_col_promo_balance to "promo balance",
+        R.string.export_col_original_promo to "original promo",
+        R.string.export_col_promo_apr to "promo apr",
+        R.string.export_col_term_months to "financing months",
+        R.string.export_col_term_months_csv to "financing months",
+        R.string.export_col_start_date to "start date",
+        R.string.export_col_promo_end_date to "promo end date",
+        R.string.export_col_required_mo to "required / mo",
+        R.string.export_col_required_monthly_csv to "required monthly",
+        R.string.export_col_scheduled_mo to "scheduled monthly",
+        R.string.export_section_special_financing to "special financing",
+        R.string.export_section_special_financing_csv to "special financing",
+        R.string.export_section_accounts to "accounts",
+        R.string.export_section_savings_goals to "savings goal",
+        R.string.export_section_debts_apr to "debts & apr",
+        R.string.export_section_paycheck_plan to "paycheck plan",
+        R.string.label_goal to "goal",
+        R.string.label_yes to "yes",
+        R.string.label_no to "no",
+        R.string.label_enabled to "enabled",
+        R.string.label_off to "off",
+        R.string.item_kind_bill to "bill",
+        R.string.item_kind_debt_payment to "debt",
+        R.string.item_kind_payroll to "payroll",
+        R.string.item_kind_income to "income",
+        R.string.freq_one_time to "one-time",
+        R.string.freq_weekly to "weekly",
+        R.string.freq_monthly to "monthly",
+        R.string.freq_yearly to "yearly",
+        R.string.payback_bi_weekly to "bi-weekly",
+        R.string.bank_type_checking to "checking",
+        R.string.bank_type_cash to "cash",
+        R.string.bank_type_savings to "saving",
+        R.string.bank_type_money_market to "money market",
+        R.string.bank_type_cd to "certificate",
+        R.string.bank_type_hsa to "hsa",
+        R.string.bank_type_investment to "invest",
+        R.string.bank_type_retirement to "retirement",
+        R.string.debt_type_credit_card to "credit card",
+        R.string.debt_type_line_of_credit to "line of credit",
+        R.string.debt_type_loan to "loan",
+        R.string.debt_type_mortgage to "mortgage"
+    )
+
+    @Volatile
+    private var cachedLocalizedAliases: Map<String, String>? = null
+
+    fun buildLocalizedAliases(context: Context): Map<String, String> {
+        cachedLocalizedAliases?.let { return it }
+        val built = LinkedHashMap<String, String>()
+        val appContext = context.applicationContext ?: context
+        for (lang in AppLocaleManager.ALL_LANGUAGES) {
+            if (lang.tag == "en") continue
+            val localizedContext = runCatching {
+                AppLocaleManager.createContextForLanguage(appContext, lang.tag)
+            }.getOrNull() ?: continue
+            val langLocale = AppLocaleManager.toAndroidLocale(lang.tag)
+            for ((resId, canonical) in ALIAS_RESOURCES) {
+                val localized = runCatching { localizedContext.getString(resId) }.getOrNull()
+                    ?.trim()
+                    ?.lowercase(langLocale)
+                    ?: continue
+                if (localized.isNotEmpty() && localized != canonical) {
+                    built.putIfAbsent(localized, canonical)
+                    built.putIfAbsent(localized.lowercase(Locale.ROOT), canonical)
+                    val sheetSanitized = localized.replace(Regex("[\\\\/?*\\[\\]:]"), " ").trim().take(31).trimEnd()
+                    if (sheetSanitized.isNotEmpty() && sheetSanitized != canonical) {
+                        built.putIfAbsent(sheetSanitized, canonical)
+                    }
+                }
+            }
+        }
+        cachedLocalizedAliases = built
+        return built
+    }
+
+    private fun normalizeAlias(raw: String, aliases: Map<String, String>): String {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return ""
+        val lower = trimmed.lowercase(Locale.US)
+        aliases[lower]?.let { return it }
+        aliases[trimmed.lowercase(Locale.ROOT)]?.let { return it }
+        return lower
+    }
+
     fun parseSpreadsheet(
         fileName: String,
         bytes: ByteArray,
@@ -99,9 +259,23 @@ object SpreadsheetImporter {
         existingPromos: List<DebtPromoEntity> = emptyList(),
         existingAccounts: List<BankAccountEntity> = emptyList(),
         existingGoals: List<SavingsGoalEntity> = emptyList(),
-        today: LocalDate = LocalDate.now()
+        today: LocalDate = LocalDate.now(),
+        context: Context? = null,
+        localizedHeaderAliases: Map<String, String> = emptyMap()
     ): Result<ImportReviewDraft> = runCatching {
-        require(bytes.isNotEmpty()) { "Selected file is empty." }
+        if (bytes.isEmpty()) {
+            throw LocalizedException(
+                UiText.StringResource(R.string.err_empty_file),
+                "Selected file is empty."
+            )
+        }
+
+        val aliases: Map<String, String> = when {
+            localizedHeaderAliases.isNotEmpty() && context != null -> buildLocalizedAliases(context) + localizedHeaderAliases
+            localizedHeaderAliases.isNotEmpty() -> localizedHeaderAliases.entries.associate { (k, v) -> k.trim().lowercase(Locale.ROOT) to v.trim().lowercase(Locale.US) }
+            context != null -> buildLocalizedAliases(context)
+            else -> emptyMap()
+        }
 
         val isZip = bytes.size >= 4 &&
             bytes[0] == 0x50.toByte() &&
@@ -114,7 +288,12 @@ object SpreadsheetImporter {
             parseDelimitedSheets(fileName.ifBlank { "Sheet" }, text)
         }
 
-        require(sheets.isNotEmpty()) { "No readable sheets or rows found in file." }
+        if (sheets.isEmpty()) {
+            throw LocalizedException(
+                UiText.StringResource(R.string.err_no_readable_sheets),
+                "No readable sheets or rows found in file."
+            )
+        }
 
         val existingItemMap = existingItems.associateBy { normalizeName(it.title) }
         val existingDebtMap = existingDebts.associateBy { normalizeName(it.name) }
@@ -141,17 +320,18 @@ object SpreadsheetImporter {
         fun nextKey(prefix: String): String = "${prefix}_${keySeq++}"
 
         for (sheet in sheets) {
-            val lowerSheetName = sheet.name.lowercase(Locale.US)
+            val lowerSheetName = normalizeAlias(sheet.name, aliases)
             if (lowerSheetName == "summary" || lowerSheetName.contains("paycheck plan")) {
                 continue
             }
 
             val blocks = splitSheetIntoTableBlocks(sheet.rows)
             for (block in blocks) {
-                val (sectionHint, headerIdx) = findHeaderRow(block)
+                val (rawSectionHint, headerIdx) = findHeaderRow(block, aliases)
                 if (headerIdx == -1 || headerIdx >= block.lastIndex) continue
-                val headers = block[headerIdx].map { it.trim().lowercase(Locale.US) }
-                val domain = classifyTableDomain(sheet.name, sectionHint, headers)
+                val sectionHint = normalizeAlias(rawSectionHint, aliases)
+                val headers = block[headerIdx].map { normalizeAlias(it, aliases) }
+                val domain = classifyTableDomain(lowerSheetName, sectionHint, headers)
                 if (domain == TableDomain.SKIP) continue
 
                 val dataRows = block.drop(headerIdx + 1)
@@ -166,11 +346,11 @@ object SpreadsheetImporter {
 
                         for (row in dataRows) {
                             val name = row.cell(nameCol)
-                            if (name.isBlank() || shouldSkipRowLabel(name)) continue
+                            if (name.isBlank() || shouldSkipRowLabel(name, aliases)) continue
                             val bal = parseMoneyCents(row.cell(balCol)) ?: continue
                             val norm = normalizeName(name)
                             if (!seenAccountNames.add(norm)) continue
-                            val type = inferBankAccountType(row.cell(typeCol), name)
+                            val type = inferBankAccountType(normalizeAlias(row.cell(typeCol), aliases), name)
                             val avail = parseMoneyCents(row.cell(availCol))
                             val existing = existingAccountMap[norm]
                             accountDrafts.add(
@@ -200,7 +380,7 @@ object SpreadsheetImporter {
 
                         for (row in dataRows) {
                             val name = row.cell(nameCol)
-                            if (name.isBlank() || shouldSkipRowLabel(name)) continue
+                            if (name.isBlank() || shouldSkipRowLabel(name, aliases)) continue
                             val target = parseMoneyCents(row.cell(targetCol))?.let { kotlin.math.abs(it) } ?: continue
                             if (target <= 0L) continue
                             val norm = normalizeName(name)
@@ -239,7 +419,7 @@ object SpreadsheetImporter {
 
                         for (row in dataRows) {
                             val promoName = row.cell(nameCol)
-                            if (promoName.isBlank() || shouldSkipRowLabel(promoName)) continue
+                            if (promoName.isBlank() || shouldSkipRowLabel(promoName, aliases)) continue
                             val bal = parseMoneyCents(row.cell(balCol))?.let { kotlin.math.abs(it) } ?: continue
                             if (bal <= 0L) continue
                             val parentName = row.cell(cardCol).ifBlank { existingDebts.firstOrNull()?.name ?: "Credit Card" }
@@ -296,11 +476,11 @@ object SpreadsheetImporter {
 
                         for (row in dataRows) {
                             val name = row.cell(nameCol)
-                            if (name.isBlank() || shouldSkipRowLabel(name)) continue
+                            if (name.isBlank() || shouldSkipRowLabel(name, aliases)) continue
                             val bal = parseMoneyCents(row.cell(balCol))?.let { kotlin.math.abs(it) } ?: continue
                             val norm = normalizeName(name)
                             if (!seenDebtNames.add(norm)) continue
-                            val debtType = inferDebtAccountType(row.cell(typeCol), name)
+                            val debtType = inferDebtAccountType(normalizeAlias(row.cell(typeCol), aliases), name)
                             val orig = if (debtType == DebtAccountType.CREDIT_CARD) {
                                 0L
                             } else {
@@ -310,7 +490,7 @@ object SpreadsheetImporter {
                             val apr = parsePercentBps(row.cell(aprCol)) ?: 0
                             val minPay = parseMoneyCents(row.cell(minCol))?.let { kotlin.math.abs(it) } ?: 0L
                             val dueDay = parseDayOfMonth(row.cell(dueCol)) ?: 1
-                            val autoIntText = row.cell(autoCol).lowercase(Locale.US)
+                            val autoIntText = normalizeAlias(row.cell(autoCol), aliases)
                             val autoInt = autoIntText == "yes" || autoIntText == "enabled" || autoIntText == "true"
                             val intDay = parseDayOfMonth(row.cell(intDayCol))?.coerceIn(1, 28) ?: 1
                             val existing = existingDebtMap[norm]
@@ -384,7 +564,7 @@ object SpreadsheetImporter {
 
                         for (row in dataRows) {
                             val title = row.cell(titleCol)
-                            if (title.isBlank() || shouldSkipRowLabel(title)) continue
+                            if (title.isBlank() || shouldSkipRowLabel(title, aliases)) continue
 
                             var signedAmount: Long? = null
                             var inferredIncome: Boolean? = null
@@ -410,7 +590,7 @@ object SpreadsheetImporter {
                             val absCents = kotlin.math.abs(rawCents)
                             if (absCents == 0L) continue
 
-                            val typeRaw = row.cell(typeCol)
+                            val typeRaw = normalizeAlias(row.cell(typeCol), aliases)
                             val linkedDebtName = row.cell(debtCol)
                             val kind = inferItemKind(
                                 typeRaw = typeRaw,
@@ -426,8 +606,8 @@ object SpreadsheetImporter {
                             val parsedDate = parseDate(dateStr)
                             val parsedDay = parsedDate?.dayOfMonth ?: parseDayOfMonth(dateStr) ?: today.dayOfMonth
                             val (freq, interval) = inferRecurrence(
-                                freqRaw = row.cell(freqCol),
-                                schedRaw = row.cell(schedCol),
+                                freqRaw = normalizeAlias(row.cell(freqCol), aliases),
+                                schedRaw = normalizeAlias(row.cell(schedCol), aliases),
                                 hasFullDateOnly = freqCol == -1 && schedCol == -1 && parsedDate != null && !lowerSheetName.contains("rule") && !lowerSheetName.contains("budget")
                             )
 
@@ -468,11 +648,25 @@ object SpreadsheetImporter {
 
         val total = itemDrafts.size + debtDrafts.size + promoDrafts.size + accountDrafts.size + goalDrafts.size
         val summary = "${Formatters.pluralize(sheets.size, "sheet")} scanned • ${Formatters.pluralize(total, "entry", "entries")} found"
+        val summaryUiText = UiText.StringResource(
+            R.string.review_summary_spreadsheet,
+            listOf(
+                pluralUiText(sheets.size, R.string.count_sheet_one, R.string.count_sheet_other),
+                pluralUiText(total, R.string.count_entry_one, R.string.count_entry_other)
+            )
+        )
+        val sourceLabelUiText = if (fileName.isBlank()) {
+            UiText.StringResource(R.string.import_source_spreadsheet)
+        } else {
+            UiText.DynamicString(fileName)
+        }
 
         ImportReviewDraft(
             sourceLabel = fileName.ifBlank { "Spreadsheet" },
             sourceType = ImportSourceType.SPREADSHEET,
             summaryNote = summary,
+            sourceLabelUiText = sourceLabelUiText,
+            summaryNoteUiText = summaryUiText,
             items = itemDrafts,
             debts = debtDrafts,
             promos = promoDrafts,
@@ -797,7 +991,10 @@ object SpreadsheetImporter {
         return blocks
     }
 
-    private fun findHeaderRow(block: List<List<String>>): Pair<String, Int> {
+    private fun findHeaderRow(
+        block: List<List<String>>,
+        aliases: Map<String, String>
+    ): Pair<String, Int> {
         var sectionHint = ""
         for (idx in block.indices.take(4)) {
             val row = block[idx]
@@ -806,15 +1003,18 @@ object SpreadsheetImporter {
                 sectionHint = nonBlank.first().lowercase(Locale.US)
                 continue
             }
-            if (nonBlank.size >= 2 && looksLikeHeaderRow(row)) {
+            if (nonBlank.size >= 2 && looksLikeHeaderRow(row, aliases)) {
                 return sectionHint to idx
             }
         }
         return sectionHint to -1
     }
 
-    private fun looksLikeHeaderRow(row: List<String>): Boolean {
-        val normalized = row.map { it.trim().lowercase(Locale.US) }.filter { it.isNotEmpty() }
+    private fun looksLikeHeaderRow(
+        row: List<String>,
+        aliases: Map<String, String>
+    ): Boolean {
+        val normalized = row.map { normalizeAlias(it, aliases) }.filter { it.isNotEmpty() }
         if (normalized.size < 2) return false
         val matches = normalized.count { cell ->
             cell in HEADER_KEYWORDS || HEADER_KEYWORDS.any { kw -> cell.contains(kw) }
@@ -879,8 +1079,8 @@ object SpreadsheetImporter {
     private fun List<String>.cell(index: Int): String =
         if (index in indices) this[index].trim() else ""
 
-    private fun shouldSkipRowLabel(label: String): Boolean {
-        val lower = label.trim().lowercase(Locale.US)
+    private fun shouldSkipRowLabel(label: String, aliases: Map<String, String>): Boolean {
+        val lower = normalizeAlias(label, aliases)
         if (lower.isEmpty()) return true
         return SKIP_TITLE_PREFIXES.any { lower == it || lower.startsWith("$it ") || lower.startsWith("$it:") }
     }

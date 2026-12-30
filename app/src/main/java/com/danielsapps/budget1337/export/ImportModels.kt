@@ -1,5 +1,10 @@
 package com.danielsapps.budget1337.export
 
+import android.content.Context
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.danielsapps.budget1337.R
 import com.danielsapps.budget1337.data.local.OccurrenceRecordEntity
 import com.danielsapps.budget1337.data.model.BankAccountType
 import com.danielsapps.budget1337.data.model.DebtAccountType
@@ -8,17 +13,35 @@ import com.danielsapps.budget1337.data.model.MonthlyScheduleMode
 import com.danielsapps.budget1337.data.model.OneTimePaybackFrequency
 import com.danielsapps.budget1337.data.model.RecurrenceFrequency
 import com.danielsapps.budget1337.domain.Formatters
+import com.danielsapps.budget1337.ui.i18n.UiText
+import com.danielsapps.budget1337.ui.i18n.pluralUiText
 import java.time.LocalDate
 
-enum class ImportSourceType(val displayName: String) {
-    SPREADSHEET("Spreadsheet"),
-    BACKUP_MERGE("Backup Merge"),
-    SIMPLEFIN("SimpleFIN")
+enum class ImportSourceType(
+    val displayName: String,
+    @param:StringRes val labelRes: Int
+) {
+    SPREADSHEET("Spreadsheet", R.string.import_source_spreadsheet),
+    BACKUP_MERGE("Backup Merge", R.string.import_source_backup_merge),
+    SIMPLEFIN("SimpleFIN", R.string.import_source_simplefin);
+
+    fun localizedName(context: Context): String = context.getString(labelRes)
+
+    @Composable
+    fun localizedName(): String = stringResource(labelRes)
 }
 
-enum class ConflictResolutionMode(val label: String) {
-    OVERWRITE_EXISTING("Update Existing"),
-    ADD_AS_NEW("Add as Copy")
+enum class ConflictResolutionMode(
+    val label: String,
+    @param:StringRes val labelRes: Int
+) {
+    OVERWRITE_EXISTING("Update Existing", R.string.conflict_overwrite),
+    ADD_AS_NEW("Add as Copy", R.string.conflict_add_new);
+
+    fun localizedName(context: Context): String = context.getString(labelRes)
+
+    @Composable
+    fun localizedName(): String = stringResource(labelRes)
 }
 
 enum class MergeTargetKind {
@@ -166,6 +189,8 @@ data class ImportReviewDraft(
     val sourceLabel: String,
     val sourceType: ImportSourceType,
     val summaryNote: String = "",
+    val sourceLabelUiText: UiText? = null,
+    val summaryNoteUiText: UiText? = null,
     val items: List<ImportBudgetItemDraft> = emptyList(),
     val debts: List<ImportDebtDraft> = emptyList(),
     val promos: List<ImportPromoDraft> = emptyList(),
@@ -230,6 +255,28 @@ data class ImportCommitSummary(
             "Imported ${parts.joinToString(", ")} ($updatedCount updated)"
         } else {
             "Imported ${parts.joinToString(", ")}"
+        }
+    }
+
+    fun toUiText(): UiText {
+        val parts = buildList {
+            val itemsTotal = itemsAdded + itemsUpdated
+            val debtsTotal = debtsAdded + debtsUpdated
+            val promosTotal = promosAdded + promosUpdated
+            val accountsTotal = accountsAdded + accountsUpdated
+            val goalsTotal = goalsAdded + goalsUpdated
+            if (itemsTotal > 0) add(pluralUiText(itemsTotal, R.string.count_bill_or_income_one, R.string.count_bill_or_income_other))
+            if (accountsTotal > 0) add(pluralUiText(accountsTotal, R.string.count_account_one, R.string.count_account_other))
+            if (debtsTotal > 0) add(pluralUiText(debtsTotal, R.string.count_card_or_loan_one, R.string.count_card_or_loan_other))
+            if (promosTotal > 0) add(pluralUiText(promosTotal, R.string.count_promo_one, R.string.count_promo_other))
+            if (goalsTotal > 0) add(pluralUiText(goalsTotal, R.string.count_goal_one, R.string.count_goal_other))
+        }
+        val updatedCount = itemsUpdated + debtsUpdated + promosUpdated + accountsUpdated + goalsUpdated
+        val joined = UiText.Joined(parts, ", ")
+        return when {
+            parts.isEmpty() -> UiText.StringResource(R.string.msg_import_nothing)
+            updatedCount > 0 -> UiText.StringResource(R.string.msg_import_done_updated, listOf(joined, updatedCount))
+            else -> UiText.StringResource(R.string.msg_import_done, listOf(joined))
         }
     }
 }

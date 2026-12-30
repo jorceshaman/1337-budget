@@ -1,5 +1,6 @@
 package com.danielsapps.budget1337.ui.components
 
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -48,12 +49,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.danielsapps.budget1337.R
 import com.danielsapps.budget1337.data.local.AccountTransactionEntity
 import com.danielsapps.budget1337.data.local.BudgetItemEntity
 import com.danielsapps.budget1337.data.local.DebtTransactionEntity
@@ -136,7 +141,9 @@ fun SimpleFinAccountItemsDialog(
     onUnmatchTransaction: ((externalTxId: String, onDone: () -> Unit) -> Unit)? = null,
     onUndoManualTransaction: ((localRowId: Long, onDone: () -> Unit) -> Unit)? = null
 ) {
+    val context = LocalContext.current
     val finance = LocalFinanceColors.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val holdings = remember(holdingsJson) { SimpleFinClient.decodeHoldingsJson(holdingsJson) }
     val itemTitleById = remember(allItems) { allItems.associate { it.id to it.title } }
@@ -178,7 +185,9 @@ fun SimpleFinAccountItemsDialog(
                 val rawAmt = SimpleFinClient.parseAmountToCents(tx.amount)
                 val epochSec = tx.posted.takeIf { it > 0L } ?: tx.transactedAt ?: (System.currentTimeMillis() / 1000L)
                 val date = Instant.ofEpochSecond(epochSec).atZone(zone).toLocalDate()
-                val title = tx.payee?.takeIf { it.isNotBlank() } ?: tx.description.ifBlank { "SimpleFIN item" }
+                val title = tx.payee?.takeIf { it.isNotBlank() } ?: tx.description.ifBlank {
+                    resources.getString(R.string.items_dialog_default_sfin_item)
+                }
                 val subtitle = if (tx.description.isNotBlank() && !tx.description.equals(title, ignoreCase = true)) tx.description else ""
                 val isDebtPay = isDebtAccount && rawAmt > 0L
                 AccountItemDisplayRow(
@@ -194,10 +203,10 @@ fun SimpleFinAccountItemsDialog(
                     isFromDebtAccount = isDebtAccount,
                     isDebtPayment = isDebtPay,
                     typeLabel = when {
-                        isDebtPay -> "Payment"
-                        isDebtAccount -> "Charge"
-                        rawAmt >= 0L -> "Deposit"
-                        else -> "Charge"
+                        isDebtPay -> resources.getString(R.string.items_dialog_type_payment)
+                        isDebtAccount -> resources.getString(R.string.items_dialog_type_charge)
+                        rawAmt >= 0L -> resources.getString(R.string.items_dialog_type_deposit)
+                        else -> resources.getString(R.string.items_dialog_type_charge)
                     }
                 )
             }.sortedWith(compareByDescending<AccountItemDisplayRow> { it.isPending }.thenByDescending { it.date })
@@ -287,13 +296,13 @@ fun SimpleFinAccountItemsDialog(
                                 contentColor = if (isDebtAccount) finance.expense else MaterialTheme.colorScheme.onPrimaryContainer
                             )
                             BadgeChip(
-                                text = "Total: ${Formatters.formatCents(balanceCents)}",
+                                text = stringResource(R.string.label_total_value, Formatters.formatCents(balanceCents)),
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 contentColor = MaterialTheme.colorScheme.onSurface
                             )
                             if (isSimpleFinSynced) {
                                 BadgeChip(
-                                    text = "SimpleFIN",
+                                    text = stringResource(R.string.brand_simplefin),
                                     containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                                     contentColor = MaterialTheme.colorScheme.onTertiaryContainer
                                 )
@@ -301,7 +310,7 @@ fun SimpleFinAccountItemsDialog(
                         }
                     }
                     IconButton(onClick = onDismiss) {
-                        Icon(AppIcons.Close, contentDescription = "Close")
+                        Icon(AppIcons.Close, contentDescription = stringResource(R.string.cd_close))
                     }
                 }
 
@@ -315,7 +324,7 @@ fun SimpleFinAccountItemsDialog(
                         color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
                     ) {
                         Text(
-                            text = "Only the account total is used for balances & net worth. Individual items only affect your budget when matched to a bill/income or added as recurring.",
+                            text = stringResource(R.string.items_dialog_disclaimer),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
@@ -336,7 +345,7 @@ fun SimpleFinAccountItemsDialog(
                             onClick = { activeTab = ItemsViewerTab.TRANSACTIONS },
                             label = {
                                 Text(
-                                    text = "Items ($totalItemCount)",
+                                    text = stringResource(R.string.label_items_count, totalItemCount),
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -347,7 +356,7 @@ fun SimpleFinAccountItemsDialog(
                             onClick = { activeTab = ItemsViewerTab.HOLDINGS },
                             label = {
                                 Text(
-                                    text = "Holdings (${holdings.size})",
+                                    text = stringResource(R.string.label_holdings_count, holdings.size),
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -374,12 +383,12 @@ fun SimpleFinAccountItemsDialog(
                         OutlinedTextField(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
-                            placeholder = { Text("Search merchant or description") },
+                            placeholder = { Text(stringResource(R.string.items_dialog_search_placeholder)) },
                             leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
                             trailingIcon = {
                                 if (searchQuery.isNotBlank()) {
                                     IconButton(onClick = { searchQuery = "" }) {
-                                        Icon(AppIcons.Close, contentDescription = "Clear search")
+                                        Icon(AppIcons.Close, contentDescription = stringResource(R.string.cd_clear_search))
                                     }
                                 }
                             },
@@ -395,9 +404,9 @@ fun SimpleFinAccountItemsDialog(
                         ) {
                             AccountItemFilterMode.entries.forEach { mode ->
                                 val chipLabel = when {
-                                    isDebtAccount && mode == AccountItemFilterMode.INCOME -> "Payments"
-                                    isDebtAccount && mode == AccountItemFilterMode.EXPENSE -> "Charges"
-                                    else -> mode.label
+                                    isDebtAccount && mode == AccountItemFilterMode.INCOME -> stringResource(R.string.filter_payments)
+                                    isDebtAccount && mode == AccountItemFilterMode.EXPENSE -> stringResource(R.string.filter_charges_short)
+                                    else -> mode.localizedName()
                                 }
                                 FilterChip(
                                     selected = filterMode == mode,
@@ -427,16 +436,20 @@ fun SimpleFinAccountItemsDialog(
                         } else if (loadedRows.isEmpty()) {
                             EmptyStateView(
                                 icon = AppIcons.ReceiptLong,
-                                title = if (searchQuery.isNotBlank() || filterMode != AccountItemFilterMode.ALL) {
-                                    "No matching items"
-                                } else {
-                                    "No individual items yet"
-                                },
-                                message = if (isSimpleFinSynced) {
-                                    "Sync with SimpleFIN to pull recent posted and pending items for this account."
-                                } else {
-                                    "Balance updates and logged transactions will appear here."
-                                }
+                                title = stringResource(
+                                    if (searchQuery.isNotBlank() || filterMode != AccountItemFilterMode.ALL) {
+                                        R.string.items_dialog_empty_filtered
+                                    } else {
+                                        R.string.items_dialog_empty_all
+                                    }
+                                ),
+                                message = stringResource(
+                                    if (isSimpleFinSynced) {
+                                        R.string.items_dialog_empty_sfin_msg
+                                    } else {
+                                        R.string.items_dialog_empty_local_msg
+                                    }
+                                )
                             )
                         } else {
                             LazyColumn(
@@ -499,7 +512,7 @@ fun SimpleFinAccountItemsDialog(
                                                 CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                                             } else {
                                                 OutlinedButton(onClick = ::loadNextPage) {
-                                                    Text("Load more items")
+                                                    Text(stringResource(R.string.action_load_more_items))
                                                 }
                                             }
                                         }
@@ -530,14 +543,14 @@ fun SimpleFinAccountItemsDialog(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = "${selectedRows.size} selected",
+                                text = stringResource(R.string.items_dialog_selected_count, selectedRows.size),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 softWrap = false
                             )
                             TextButton(onClick = { selectedRows.clear() }) {
-                                Text("Clear", maxLines = 1, softWrap = false)
+                                Text(stringResource(R.string.action_clear), maxLines = 1, softWrap = false)
                             }
                         }
                         Button(
@@ -562,18 +575,20 @@ fun SimpleFinAccountItemsDialog(
                             Icon(AppIcons.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = "Recurring (${selectedRows.size})",
+                                text = stringResource(R.string.items_dialog_recurring_count, selectedRows.size),
                                 maxLines = 1,
                                 softWrap = false
                             )
                         }
                     } else {
                         Text(
-                            text = if (activeTab == ItemsViewerTab.HOLDINGS) {
-                                "Holdings are informational — totals use account balance"
-                            } else {
-                                "Check items to add as recurring bills or income"
-                            },
+                            text = stringResource(
+                                if (activeTab == ItemsViewerTab.HOLDINGS) {
+                                    R.string.items_dialog_holdings_hint
+                                } else {
+                                    R.string.items_dialog_select_hint
+                                }
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
@@ -582,7 +597,7 @@ fun SimpleFinAccountItemsDialog(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         TextButton(onClick = onDismiss) {
-                            Text("Close", maxLines = 1, softWrap = false)
+                            Text(stringResource(R.string.action_close), maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -621,10 +636,14 @@ fun SimpleFinAccountItemsDialog(
         if (localId != null && onUndoManualTransaction != null) {
             AlertDialog(
                 onDismissRequest = { undoConfirmRow = null },
-                title = { Text("Undo manual entry?") },
+                title = { Text(stringResource(R.string.items_dialog_undo_title)) },
                 text = {
                     Text(
-                        "Remove \"${row.title}\" (${Formatters.formatSignedCents(row.displaySignedCents)}) and reverse its effect on your manual balance?"
+                        stringResource(
+                            R.string.items_dialog_undo_msg,
+                            row.title,
+                            Formatters.formatSignedCents(row.displaySignedCents)
+                        )
                     )
                 },
                 confirmButton = {
@@ -634,11 +653,11 @@ fun SimpleFinAccountItemsDialog(
                             undoConfirmRow = null
                         }
                     ) {
-                        Text("Undo")
+                        Text(stringResource(R.string.action_undo))
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { undoConfirmRow = null }) { Text("Cancel") }
+                    TextButton(onClick = { undoConfirmRow = null }) { Text(stringResource(R.string.action_cancel)) }
                 }
             )
         }
@@ -658,6 +677,7 @@ private fun AccountItemCard(
     onUnmatchClick: () -> Unit,
     onUndoClick: () -> Unit
 ) {
+    val context = LocalContext.current
     val finance = LocalFinanceColors.current
     val isPositiveColor = row.displaySignedCents > 0L
 
@@ -737,7 +757,7 @@ private fun AccountItemCard(
                 ) {
                     if (row.isPending) {
                         BadgeChip(
-                            text = "Pending",
+                            text = stringResource(R.string.label_pending),
                             containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                             contentColor = MaterialTheme.colorScheme.onTertiaryContainer
                         )
@@ -745,14 +765,14 @@ private fun AccountItemCard(
                     if (matchedItemTitle != null) {
                         val dateSuffix = matchedOccDate?.let { " (${Formatters.formatMonthDay(it)})" }.orEmpty()
                         BadgeChip(
-                            text = "Matched: $matchedItemTitle$dateSuffix",
+                            text = stringResource(R.string.items_dialog_matched_badge, matchedItemTitle, dateSuffix),
                             containerColor = finance.incomeContainer,
                             contentColor = finance.income
                         )
                     }
                     if (row.externalTransactionId == null) {
                         BadgeChip(
-                            text = "Manual",
+                            text = stringResource(R.string.label_manual),
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -772,13 +792,13 @@ private fun AccountItemCard(
                                 TextButton(onClick = onUnmatchClick) {
                                     Icon(AppIcons.LinkOff, contentDescription = null, modifier = Modifier.size(15.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Unmatch", maxLines = 1, softWrap = false)
+                                    Text(stringResource(R.string.items_dialog_action_unmatch), maxLines = 1, softWrap = false)
                                 }
                             } else {
                                 TextButton(onClick = onMatchClick) {
                                     Icon(AppIcons.Link, contentDescription = null, modifier = Modifier.size(15.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Match to Bill/Income", maxLines = 1, softWrap = false)
+                                    Text(stringResource(R.string.items_dialog_action_match), maxLines = 1, softWrap = false)
                                 }
                             }
                         }
@@ -786,7 +806,7 @@ private fun AccountItemCard(
                             TextButton(onClick = onUndoClick) {
                                 Icon(AppIcons.Delete, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Undo", maxLines = 1, softWrap = false)
+                                Text(stringResource(R.string.action_undo), maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -827,7 +847,7 @@ private fun HoldingsListContent(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = h.symbol.takeIf { it.isNotBlank() } ?: h.description.ifBlank { "Holding" },
+                            text = h.symbol.takeIf { it.isNotBlank() } ?: h.description.ifBlank { stringResource(R.string.items_dialog_holding_fallback) },
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -842,9 +862,11 @@ private fun HoldingsListContent(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                        val sharesLabel = if (h.shares.isNotBlank()) stringResource(R.string.count_shares_value, h.shares) else null
+                        val costLabel = costBasisCents?.let { stringResource(R.string.items_dialog_cost_value, Formatters.formatCents(it)) }
                         val metaLine = buildList {
-                            if (h.shares.isNotBlank()) add("${h.shares} shares")
-                            if (costBasisCents != null) add("Cost ${Formatters.formatCents(costBasisCents)}")
+                            if (sharesLabel != null) add(sharesLabel)
+                            if (costLabel != null) add(costLabel)
                         }.joinToString(" • ")
                         if (metaLine.isNotBlank()) {
                             Text(
@@ -877,6 +899,7 @@ private fun MatchItemToOccurrenceDialog(
     onDismiss: () -> Unit,
     onSelectOccurrence: (ScheduledOccurrence) -> Unit
 ) {
+    val context = LocalContext.current
     val finance = LocalFinanceColors.current
     var search by remember { mutableStateOf("") }
     val txAbs = abs(row.displaySignedCents)
@@ -905,12 +928,17 @@ private fun MatchItemToOccurrenceDialog(
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "Match to Scheduled Item",
+                    text = stringResource(R.string.items_dialog_match_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "${row.title} • ${Formatters.formatCents(txAbs)} on ${Formatters.formatMonthDay(row.date)}",
+                    text = stringResource(
+                        R.string.items_dialog_match_sub,
+                        row.title,
+                        Formatters.formatCents(txAbs),
+                        Formatters.formatMonthDay(row.date)
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -926,13 +954,13 @@ private fun MatchItemToOccurrenceDialog(
                 OutlinedTextField(
                     value = search,
                     onValueChange = { search = it },
-                    placeholder = { Text("Filter bills, debt payments, income") },
+                    placeholder = { Text(stringResource(R.string.items_dialog_match_placeholder)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (candidates.isEmpty()) {
                     Text(
-                        text = "No scheduled bills or income found within ±35 days. Add it as a recurring item first, then match.",
+                        text = stringResource(R.string.items_dialog_match_empty),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -979,14 +1007,14 @@ private fun MatchItemToOccurrenceDialog(
                                             if (occ.isCompleted) {
                                                 Icon(
                                                     imageVector = AppIcons.CheckCircle,
-                                                    contentDescription = "Already paid",
+                                                    contentDescription = stringResource(R.string.cd_already_paid),
                                                     tint = finance.income,
                                                     modifier = Modifier.size(14.dp)
                                                 )
                                             }
                                         }
                                         Text(
-                                            text = "${Formatters.formatDate(occ.date)} • ${occ.item.kind.displayName}",
+                                            text = "${Formatters.formatDate(occ.date)} • ${occ.item.kind.localizedName()}",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -1009,7 +1037,7 @@ private fun MatchItemToOccurrenceDialog(
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         }
     )
 }
@@ -1017,8 +1045,9 @@ private fun MatchItemToOccurrenceDialog(
 /**
  * Helper converters to map Room transaction entities into [AccountItemDisplayRow].
  */
-fun AccountTransactionEntity.toDisplayRow(): AccountItemDisplayRow {
-    val cleanTitle = note.ifBlank { type.displayName }
+fun AccountTransactionEntity.toDisplayRow(context: Context? = null): AccountItemDisplayRow {
+    val typeLabel = context?.let { type.localizedName(it) } ?: type.displayName
+    val cleanTitle = note.ifBlank { typeLabel }
     val cleanSub = if (rawDescription.isNotBlank() && !rawDescription.equals(cleanTitle, ignoreCase = true)) {
         rawDescription
     } else {
@@ -1036,12 +1065,13 @@ fun AccountTransactionEntity.toDisplayRow(): AccountItemDisplayRow {
         isPending = isPending,
         isFromDebtAccount = false,
         isDebtPayment = false,
-        typeLabel = type.displayName
+        typeLabel = typeLabel
     )
 }
 
-fun DebtTransactionEntity.toDisplayRow(): AccountItemDisplayRow {
-    val cleanTitle = note.ifBlank { type.displayName }
+fun DebtTransactionEntity.toDisplayRow(context: Context? = null): AccountItemDisplayRow {
+    val baseTypeLabel = context?.let { type.localizedName(it) } ?: type.displayName
+    val cleanTitle = note.ifBlank { baseTypeLabel }
     val cleanSub = if (rawDescription.isNotBlank() && !rawDescription.equals(cleanTitle, ignoreCase = true)) {
         rawDescription
     } else {
@@ -1051,6 +1081,7 @@ fun DebtTransactionEntity.toDisplayRow(): AccountItemDisplayRow {
     // Display payments in green (+) or clearly labeled, charges in red (-).
     val isPayment = amountCents < 0L
     val displaySigned = -amountCents // Payment shown as +$200 (green), charge shown as -$45 (red)
+    val paymentLabel = context?.getString(R.string.items_dialog_type_payment) ?: "Payment"
     return AccountItemDisplayRow(
         rowKey = "debt_tx_$id",
         localRowId = id,
@@ -1063,6 +1094,6 @@ fun DebtTransactionEntity.toDisplayRow(): AccountItemDisplayRow {
         isPending = isPending,
         isFromDebtAccount = true,
         isDebtPayment = isPayment,
-        typeLabel = if (isPayment) "Payment" else type.displayName
+        typeLabel = if (isPayment) paymentLabel else baseTypeLabel
     )
 }

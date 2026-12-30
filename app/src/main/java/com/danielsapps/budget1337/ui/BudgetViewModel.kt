@@ -1,9 +1,10 @@
 package com.danielsapps.budget1337.ui
 
-import android.content.Context
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.danielsapps.budget1337.R
 import com.danielsapps.budget1337.data.local.AccountTransactionEntity
 import com.danielsapps.budget1337.data.local.BankAccountEntity
 import com.danielsapps.budget1337.data.local.BudgetItemEntity
@@ -36,8 +37,6 @@ import com.danielsapps.budget1337.export.ImportBudgetItemDraft
 import com.danielsapps.budget1337.export.ImportReviewDraft
 import com.danielsapps.budget1337.export.ImportSourceType
 import com.danielsapps.budget1337.export.MergeTargetKind
-import com.danielsapps.budget1337.export.PdfReportExporter
-import com.danielsapps.budget1337.export.SpreadsheetExporter
 import com.danielsapps.budget1337.export.SpreadsheetImporter
 import com.danielsapps.budget1337.sync.SelectedSimpleFinItem
 import com.danielsapps.budget1337.sync.SimpleFinAccount
@@ -46,7 +45,11 @@ import com.danielsapps.budget1337.sync.SimpleFinClient
 import com.danielsapps.budget1337.sync.SimpleFinConnectionState
 import com.danielsapps.budget1337.sync.SimpleFinCredentialStore
 import com.danielsapps.budget1337.sync.SimpleFinMapper
+import com.danielsapps.budget1337.ui.i18n.LocalizedException
+import com.danielsapps.budget1337.ui.i18n.UiText
+import com.danielsapps.budget1337.ui.i18n.pluralUiText
 import com.danielsapps.budget1337.ui.theme.AppPreferences
+import com.danielsapps.budget1337.ui.theme.AppPreferencesStore
 import com.danielsapps.budget1337.ui.theme.AppSettingsState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,6 +65,12 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
+data class MonthlyExportData(
+    val snapshot: BackupSnapshot,
+    val occurrences: List<ScheduledOccurrence>,
+    val paycheckPlan: MonthlyPaycheckPlan
+)
+
 data class RemoteSimpleFinCandidate(
     val account: SimpleFinAccount,
     val orgName: String,
@@ -69,6 +78,7 @@ data class RemoteSimpleFinCandidate(
     val balanceCents: Long,
     val isDebt: Boolean,
     val typeLabel: String,
+    @param:StringRes val typeLabelRes: Int = R.string.bank_type_checking,
     val alreadyLinkedLocalName: String? = null
 )
 
@@ -118,23 +128,23 @@ data class BudgetUiState(
     val pendingImportDraft: ImportReviewDraft? = null,
     val prefillBudgetItemDraft: ImportBudgetItemDraft? = null,
     val appSettings: AppSettingsState = AppSettingsState(),
-    val snackbarMessage: String? = null
+    val snackbarMessage: UiText? = null
 )
 
 class BudgetViewModel(
     private val repository: BudgetRepository,
     private val simpleFinStore: SimpleFinCredentialStore? = null,
-    private val appContext: Context? = null
+    private val preferencesStore: AppPreferencesStore? = null
 ) : ViewModel() {
 
     private val selectedMonth = MutableStateFlow(YearMonth.now())
     private val selectedDate = MutableStateFlow<LocalDate?>(null)
-    private val snackbarMessage = MutableStateFlow<String?>(null)
+    private val snackbarMessage = MutableStateFlow<UiText?>(null)
     private val simpleFinState = MutableStateFlow(simpleFinStore?.getState() ?: SimpleFinConnectionState())
     private val isSimpleFinSyncing = MutableStateFlow(false)
     private val pendingImportDraft = MutableStateFlow<ImportReviewDraft?>(null)
     private val prefillBudgetItemDraft = MutableStateFlow<ImportBudgetItemDraft?>(null)
-    private val appSettings = MutableStateFlow(appContext?.let { AppPreferences.load(it) } ?: AppSettingsState())
+    private val appSettings = MutableStateFlow(preferencesStore?.load() ?: AppSettingsState())
 
     private val budgetAndDebtFlow = combine(
         repository.observeAllBudgetItems(),
@@ -380,21 +390,43 @@ class BudgetViewModel(
     private fun runAutomationCheck() {
         viewModelScope.launch(Dispatchers.IO) {
             val summary = repository.runAutomatedUpdates()
-            val notes = buildList {
+            val notes = buildList<UiText> {
                 if (summary.interestChargesApplied > 0) {
-                    add("${Formatters.pluralize(summary.interestChargesApplied, "monthly interest charge")} added")
+                    add(
+                        UiText.StringResource(
+                            R.string.msg_automation_interest_added,
+                            listOf(
+                                pluralUiText(
+                                    summary.interestChargesApplied,
+                                    R.string.count_monthly_interest_charge_one,
+                                    R.string.count_monthly_interest_charge_other
+                                )
+                            )
+                        )
+                    )
                 }
                 if (summary.linkedPaymentsApplied > 0) {
-                    add("${Formatters.pluralize(summary.linkedPaymentsApplied, "scheduled debt payment")} applied")
+                    add(
+                        UiText.StringResource(
+                            R.string.msg_automation_payments_applied,
+                            listOf(
+                                pluralUiText(
+                                    summary.linkedPaymentsApplied,
+                                    R.string.count_scheduled_debt_payment_one,
+                                    R.string.count_scheduled_debt_payment_other
+                                )
+                            )
+                        )
+                    )
                 }
             }
             if (notes.isNotEmpty()) {
-                snackbarMessage.value = notes.joinToString(" • ")
+                snackbarMessage.value = UiText.Joined(notes, " • ")
             }
         }
     }
 
-    fun showMessage(message: String) {
+    fun showMessage(message: UiText) {
         snackbarMessage.value = message
     }
 
@@ -456,9 +488,12 @@ class BudgetViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             val savedId = repository.saveBankAccount(account)
             snackbarMessage.value = if (account.id == 0L) {
-                "Added ${account.type.displayName.lowercase()} account \"${account.name}\""
+                UiText.StringResource(
+                    R.string.msg_account_added,
+                    listOf(UiText.StringResource(account.type.labelRes), account.name)
+                )
             } else {
-                "Updated \"${account.name}\""
+                UiText.StringResource(R.string.msg_account_updated, listOf(account.name))
             }
             if (onSaved != null) {
                 withContext(Dispatchers.Main) { onSaved(savedId) }
@@ -469,14 +504,17 @@ class BudgetViewModel(
     fun deleteBankAccount(account: BankAccountEntity) {
         viewModelScope.launch(Dispatchers.IO) {
             repository.deleteBankAccount(account)
-            snackbarMessage.value = "Deleted account \"${account.name}\""
+            snackbarMessage.value = UiText.StringResource(R.string.msg_account_deleted, listOf(account.name))
         }
     }
 
     fun setBankAccountBalance(account: BankAccountEntity, newBalanceCents: Long, note: String) {
         viewModelScope.launch(Dispatchers.IO) {
             repository.setBankAccountBalance(account.id, newBalanceCents, note)
-            snackbarMessage.value = "${account.name} set to ${Formatters.formatCents(newBalanceCents)}"
+            snackbarMessage.value = UiText.StringResource(
+                R.string.msg_account_balance_set,
+                listOf(account.name, Formatters.formatCents(newBalanceCents))
+            )
         }
     }
 
@@ -489,7 +527,10 @@ class BudgetViewModel(
                 AccountTransactionType.BILL_PAYMENT
             }
             repository.adjustBankAccountBalance(account.id, signedDeltaCents, txType, note)
-            snackbarMessage.value = "${account.name}: ${Formatters.formatSignedCents(signedDeltaCents)}"
+            snackbarMessage.value = UiText.StringResource(
+                R.string.msg_account_adjusted,
+                listOf(account.name, Formatters.formatSignedCents(signedDeltaCents))
+            )
         }
     }
 
@@ -502,7 +543,10 @@ class BudgetViewModel(
         if (fromAccount.id == toAccount.id || amountCents <= 0L) return
         viewModelScope.launch(Dispatchers.IO) {
             repository.transferBetweenAccounts(fromAccount.id, toAccount.id, amountCents, note)
-            snackbarMessage.value = "Transferred ${Formatters.formatCents(amountCents)} to ${toAccount.name}"
+            snackbarMessage.value = UiText.StringResource(
+                R.string.msg_account_transferred,
+                listOf(Formatters.formatCents(amountCents), toAccount.name)
+            )
         }
     }
 
@@ -534,7 +578,10 @@ class BudgetViewModel(
                 balanceCentsOverride = balanceCentsOverride,
                 notesOverride = notesOverride
             )
-            snackbarMessage.value = "Moved \"${nameOverride ?: account.name}\" to ${debtType.displayName}"
+            snackbarMessage.value = UiText.StringResource(
+                R.string.msg_moved_to_category,
+                listOf(nameOverride ?: account.name, UiText.StringResource(debtType.labelRes))
+            )
             if (onConverted != null) {
                 withContext(Dispatchers.Main) { onConverted(newDebtId) }
             }
@@ -559,7 +606,10 @@ class BudgetViewModel(
                 balanceCentsOverride = balanceCentsOverride,
                 notesOverride = notesOverride
             )
-            snackbarMessage.value = "Moved \"${nameOverride ?: debt.name}\" to ${accountType.displayName}"
+            snackbarMessage.value = UiText.StringResource(
+                R.string.msg_moved_to_category,
+                listOf(nameOverride ?: debt.name, UiText.StringResource(accountType.labelRes))
+            )
             if (onConverted != null) {
                 withContext(Dispatchers.Main) { onConverted(newAccId) }
             }
@@ -571,7 +621,9 @@ class BudgetViewModel(
     fun undoAccountTransaction(txId: Long, onDone: (() -> Unit)? = null) {
         viewModelScope.launch(Dispatchers.IO) {
             val ok = repository.undoAccountTransaction(txId)
-            snackbarMessage.value = if (ok) "Undid manual transaction" else "Synced SimpleFIN items cannot be deleted"
+            snackbarMessage.value = UiText.StringResource(
+                if (ok) R.string.msg_undid_manual_tx else R.string.msg_cannot_delete_sfin
+            )
             if (onDone != null) withContext(Dispatchers.Main) { onDone() }
         }
     }
@@ -579,7 +631,9 @@ class BudgetViewModel(
     fun undoDebtTransaction(txId: Long, onDone: (() -> Unit)? = null) {
         viewModelScope.launch(Dispatchers.IO) {
             val ok = repository.undoDebtTransaction(txId)
-            snackbarMessage.value = if (ok) "Undid manual entry & restored balance" else "Synced SimpleFIN items cannot be deleted"
+            snackbarMessage.value = UiText.StringResource(
+                if (ok) R.string.msg_undid_manual_entry else R.string.msg_cannot_delete_sfin
+            )
             if (onDone != null) withContext(Dispatchers.Main) { onDone() }
         }
     }
@@ -587,7 +641,7 @@ class BudgetViewModel(
     fun undoGoalContribution(contribId: Long) {
         viewModelScope.launch(Dispatchers.IO) {
             val ok = repository.undoGoalContribution(contribId)
-            if (ok) snackbarMessage.value = "Undid goal contribution"
+            if (ok) snackbarMessage.value = UiText.StringResource(R.string.msg_undid_goal_contrib)
         }
     }
 
@@ -596,14 +650,17 @@ class BudgetViewModel(
     fun saveSavingsGoal(goal: SavingsGoalEntity) {
         viewModelScope.launch(Dispatchers.IO) {
             repository.saveSavingsGoal(goal)
-            snackbarMessage.value = if (goal.id == 0L) "Added goal \"${goal.name}\"" else "Updated goal \"${goal.name}\""
+            snackbarMessage.value = UiText.StringResource(
+                if (goal.id == 0L) R.string.msg_goal_added else R.string.msg_goal_updated,
+                listOf(goal.name)
+            )
         }
     }
 
     fun deleteSavingsGoal(goal: SavingsGoalEntity) {
         viewModelScope.launch(Dispatchers.IO) {
             repository.deleteSavingsGoal(goal)
-            snackbarMessage.value = "Deleted goal \"${goal.name}\""
+            snackbarMessage.value = UiText.StringResource(R.string.msg_goal_deleted, listOf(goal.name))
         }
     }
 
@@ -623,8 +680,10 @@ class BudgetViewModel(
                 syncLinkedAccount = syncLinkedAccount,
                 note = note
             )
-            val action = if (signedAmountCents > 0L) "Saved" else "Withdrew"
-            snackbarMessage.value = "$action ${Formatters.formatCents(kotlin.math.abs(signedAmountCents))} on ${goal.name}"
+            snackbarMessage.value = UiText.StringResource(
+                if (signedAmountCents > 0L) R.string.msg_goal_saved_amt else R.string.msg_goal_withdrew_amt,
+                listOf(Formatters.formatCents(kotlin.math.abs(signedAmountCents)), goal.name)
+            )
         }
     }
 
@@ -641,9 +700,12 @@ class BudgetViewModel(
                 sourceAccountId = paycheckSourceAccountId
             )
             snackbarMessage.value = if (savedNow) {
-                "Saved ${Formatters.formatCents(allocation.suggestedAmountCents)} toward ${allocation.goal.name}"
+                UiText.StringResource(
+                    R.string.msg_goal_paycheck_saved,
+                    listOf(Formatters.formatCents(allocation.suggestedAmountCents), allocation.goal.name)
+                )
             } else {
-                "Undid paycheck savings for ${allocation.goal.name}"
+                UiText.StringResource(R.string.msg_goal_paycheck_undone, listOf(allocation.goal.name))
             }
         }
     }
@@ -675,7 +737,10 @@ class BudgetViewModel(
             if (item.autoApplyToDebtOnDue && item.linkedDebtId != null) {
                 repository.runAutomatedUpdates()
             }
-            snackbarMessage.value = if (item.id == 0L) "Added \"${item.title}\"" else "Updated \"${item.title}\""
+            snackbarMessage.value = UiText.StringResource(
+                if (item.id == 0L) R.string.msg_item_added else R.string.msg_item_updated,
+                listOf(item.title)
+            )
         }
     }
 
@@ -683,14 +748,17 @@ class BudgetViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             val nextActive = !item.isActive
             repository.saveBudgetItem(item.copy(isActive = nextActive))
-            snackbarMessage.value = if (nextActive) "Resumed \"${item.title}\"" else "Paused \"${item.title}\""
+            snackbarMessage.value = UiText.StringResource(
+                if (nextActive) R.string.msg_item_resumed else R.string.msg_item_paused,
+                listOf(item.title)
+            )
         }
     }
 
     fun deleteBudgetItem(item: BudgetItemEntity) {
         viewModelScope.launch(Dispatchers.IO) {
             repository.deleteBudgetItem(item)
-            snackbarMessage.value = "Deleted \"${item.title}\""
+            snackbarMessage.value = UiText.StringResource(R.string.msg_item_deleted, listOf(item.title))
         }
     }
 
@@ -703,7 +771,7 @@ class BudgetViewModel(
             existingItems = uiState.value.allItems
         )
         if (drafts.isEmpty()) {
-            snackbarMessage.value = "Selected items had zero amount"
+            snackbarMessage.value = UiText.StringResource(R.string.msg_selected_zero_amount)
             return
         }
         if (drafts.size == 1) {
@@ -713,6 +781,17 @@ class BudgetViewModel(
                 sourceLabel = "Selected SimpleFIN Items",
                 sourceType = ImportSourceType.SIMPLEFIN,
                 summaryNote = "Review ${Formatters.pluralize(drafts.size, "recurring item")} from selected account activity",
+                sourceLabelUiText = UiText.StringResource(R.string.review_source_selected_simplefin),
+                summaryNoteUiText = UiText.StringResource(
+                    R.string.review_summary_selected_simplefin,
+                    listOf(
+                        pluralUiText(
+                            drafts.size,
+                            R.string.count_recurring_item_one,
+                            R.string.count_recurring_item_other
+                        )
+                    )
+                ),
                 items = drafts
             )
         }
@@ -740,7 +819,10 @@ class BudgetViewModel(
                 item = item,
                 scheduledDate = scheduledDate
             )
-            snackbarMessage.value = "Matched to \"${item.title}\" (${Formatters.formatMonthDay(scheduledDate)})"
+            snackbarMessage.value = UiText.StringResource(
+                R.string.msg_matched_to_item,
+                listOf(item.title, Formatters.formatMonthDay(scheduledDate))
+            )
             if (onDone != null) withContext(Dispatchers.Main) { onDone() }
         }
     }
@@ -748,7 +830,7 @@ class BudgetViewModel(
     fun unmatchTransaction(externalTransactionId: String, onDone: (() -> Unit)? = null) {
         viewModelScope.launch(Dispatchers.IO) {
             val ok = repository.unmatchOccurrenceByExternalTransactionId(externalTransactionId)
-            if (ok) snackbarMessage.value = "Unmatched transaction from scheduled item"
+            if (ok) snackbarMessage.value = UiText.StringResource(R.string.msg_unmatched_tx)
             if (onDone != null) withContext(Dispatchers.Main) { onDone() }
         }
     }
@@ -784,32 +866,39 @@ class BudgetViewModel(
             val linkedDebt = occurrence.item.linkedDebtId?.let { id -> uiState.value.debts.find { it.id == id } }
             val linkedAcc = occurrence.item.linkedAccountId?.let { id -> uiState.value.bankAccounts.find { it.id == id } }
 
-            val parts = buildList {
+            val parts = buildList<UiText> {
                 if (isRescheduledNow) {
-                    add("moved to ${Formatters.formatMonthDay(overrideDate!!)}")
+                    add(UiText.StringResource(R.string.msg_occ_moved_to, listOf(Formatters.formatMonthDay(overrideDate!!))))
                 }
                 if (linkedDebt != null && !linkedDebt.isSimpleFinSynced && occurrence.item.kind.isExpense) {
-                    val target = if (occurrence.item.linkedPromoId != null) "0% promo & card" else "linked debt"
-                    add(if (isCompleted) "deducted from $target" else "restored $target")
+                    val res = when {
+                        isCompleted && occurrence.item.linkedPromoId != null -> R.string.msg_occ_deducted_promo
+                        isCompleted -> R.string.msg_occ_deducted_debt
+                        occurrence.item.linkedPromoId != null -> R.string.msg_occ_restored_promo
+                        else -> R.string.msg_occ_restored_debt
+                    }
+                    add(UiText.StringResource(res))
                 }
                 if (linkedAcc != null && !linkedAcc.isSimpleFinSynced) {
-                    add(
-                        if (isCompleted) {
-                            if (occurrence.item.kind.isIncome) "added to account" else "deducted from account"
-                        } else {
-                            "reversed account balance"
-                        }
-                    )
+                    val res = when {
+                        isCompleted && occurrence.item.kind.isIncome -> R.string.msg_occ_added_account
+                        isCompleted -> R.string.msg_occ_deducted_account
+                        else -> R.string.msg_occ_reversed_account
+                    }
+                    add(UiText.StringResource(res))
                 }
             }
             if (parts.isNotEmpty()) {
-                val verb = when {
-                    isCompleted && occurrence.item.kind.isIncome -> "Marked received"
-                    isCompleted -> "Marked paid"
-                    isRescheduledNow -> "Updated date"
-                    else -> "Marked pending"
+                val verbRes = when {
+                    isCompleted && occurrence.item.kind.isIncome -> R.string.msg_occ_marked_received
+                    isCompleted -> R.string.msg_occ_marked_paid
+                    isRescheduledNow -> R.string.msg_occ_updated_date
+                    else -> R.string.msg_occ_marked_pending
                 }
-                snackbarMessage.value = "$verb • ${parts.joinToString(", ")}"
+                snackbarMessage.value = UiText.Joined(
+                    listOf(UiText.StringResource(verbRes), UiText.Joined(parts, ", ")),
+                    " • "
+                )
             }
         }
     }
@@ -846,9 +935,15 @@ class BudgetViewModel(
                 targetMinPaycheckDate = resolution.targetMinPaycheckDate
             )
             snackbarMessage.value = if (resolution.targetPaycheck != null) {
-                "Delayed \"${occurrence.item.title}\" to ${Formatters.formatMonthDay(resolution.targetPaycheck.date)} paycheck"
+                UiText.StringResource(
+                    R.string.msg_delayed_to_check,
+                    listOf(occurrence.item.title, Formatters.formatMonthDay(resolution.targetPaycheck.date))
+                )
             } else {
-                "No upcoming paycheck found — delayed \"${occurrence.item.title}\" to ${Formatters.formatMonthDay(resolution.targetEffectiveDate)}"
+                UiText.StringResource(
+                    R.string.msg_delayed_no_check,
+                    listOf(occurrence.item.title, Formatters.formatMonthDay(resolution.targetEffectiveDate))
+                )
             }
         }
     }
@@ -869,7 +964,10 @@ class BudgetViewModel(
                 targetEffectiveDate = resolution.targetEffectiveDate,
                 targetMinPaycheckDate = resolution.targetMinPaycheckDate
             )
-            snackbarMessage.value = "Delayed \"${occurrence.item.title}\" to ${Formatters.formatMonthDay(targetPaycheck.date)} paycheck"
+            snackbarMessage.value = UiText.StringResource(
+                R.string.msg_delayed_to_check,
+                listOf(occurrence.item.title, Formatters.formatMonthDay(targetPaycheck.date))
+            )
         }
     }
 
@@ -903,9 +1001,19 @@ class BudgetViewModel(
                     targetMinPaycheckDate = resolution.targetMinPaycheckDate
                 )
             }
-            val suffix = firstTargetCheckDate?.let { " to ${Formatters.formatMonthDay(it)} paycheck" }
-                ?: " forward by 7 days"
-            snackbarMessage.value = "Delayed ${Formatters.pluralize(pastDue.size, "past-due bill")}$suffix"
+            val countText = pluralUiText(
+                pastDue.size,
+                R.string.count_past_due_bill_one,
+                R.string.count_past_due_bill_other
+            )
+            snackbarMessage.value = if (firstTargetCheckDate != null) {
+                UiText.StringResource(
+                    R.string.msg_delayed_past_due_to_check,
+                    listOf(countText, Formatters.formatMonthDay(firstTargetCheckDate))
+                )
+            } else {
+                UiText.StringResource(R.string.msg_delayed_past_due_fallback, listOf(countText))
+            }
         }
     }
 
@@ -915,7 +1023,10 @@ class BudgetViewModel(
                 item = occurrence.item,
                 scheduledDate = occurrence.scheduledDate
             )
-            snackbarMessage.value = "Reset \"${occurrence.item.title}\" back to ${Formatters.formatMonthDay(occurrence.scheduledDate)}"
+            snackbarMessage.value = UiText.StringResource(
+                R.string.msg_reset_schedule,
+                listOf(occurrence.item.title, Formatters.formatMonthDay(occurrence.scheduledDate))
+            )
         }
     }
 
@@ -926,11 +1037,10 @@ class BudgetViewModel(
                 scheduledDate = occurrence.scheduledDate,
                 isSkipped = isSkipped
             )
-            snackbarMessage.value = if (isSkipped) {
-                "Skipped \"${occurrence.item.title}\" on ${Formatters.formatMonthDay(occurrence.date)}"
-            } else {
-                "Restored \"${occurrence.item.title}\" on ${Formatters.formatMonthDay(occurrence.date)}"
-            }
+            snackbarMessage.value = UiText.StringResource(
+                if (isSkipped) R.string.msg_skipped_item else R.string.msg_restored_item,
+                listOf(occurrence.item.title, Formatters.formatMonthDay(occurrence.date))
+            )
         }
     }
 
@@ -940,9 +1050,12 @@ class BudgetViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             val savedId = repository.saveDebt(debt)
             snackbarMessage.value = if (debt.id == 0L) {
-                "Added ${debt.debtType.displayName.lowercase()} \"${debt.name}\""
+                UiText.StringResource(
+                    R.string.msg_debt_added,
+                    listOf(UiText.StringResource(debt.debtType.labelRes), debt.name)
+                )
             } else {
-                "Updated \"${debt.name}\""
+                UiText.StringResource(R.string.msg_account_updated, listOf(debt.name))
             }
             if (onSaved != null) {
                 withContext(Dispatchers.Main) { onSaved(savedId) }
@@ -953,7 +1066,7 @@ class BudgetViewModel(
     fun deleteDebt(debt: DebtEntity) {
         viewModelScope.launch(Dispatchers.IO) {
             repository.deleteDebt(debt)
-            snackbarMessage.value = "Removed \"${debt.name}\""
+            snackbarMessage.value = UiText.StringResource(R.string.msg_debt_removed, listOf(debt.name))
         }
     }
 
@@ -962,9 +1075,9 @@ class BudgetViewModel(
             val newRank = repository.toggleDebtPriority(debt.id)
             if (newRank != null) {
                 snackbarMessage.value = if (newRank > 0) {
-                    "Marked \"${debt.name}\" as Priority #$newRank"
+                    UiText.StringResource(R.string.msg_priority_marked, listOf(debt.name, newRank))
                 } else {
-                    "Removed priority status from \"${debt.name}\""
+                    UiText.StringResource(R.string.msg_priority_removed, listOf(debt.name))
                 }
             }
         }
@@ -974,7 +1087,7 @@ class BudgetViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             val newRank = repository.moveDebtPriority(debt.id, moveUp)
             if (newRank != null && newRank > 0) {
-                snackbarMessage.value = "\"${debt.name}\" is now Priority #$newRank"
+                snackbarMessage.value = UiText.StringResource(R.string.msg_priority_moved, listOf(debt.name, newRank))
             }
         }
     }
@@ -992,9 +1105,12 @@ class BudgetViewModel(
                 sourceAccountId = paycheckSourceAccountId
             )
             snackbarMessage.value = if (paidNow) {
-                "Paid ${Formatters.formatCents(allocation.suggestedAmountCents)} extra toward ${allocation.debt.name}"
+                UiText.StringResource(
+                    R.string.msg_priority_paid_extra,
+                    listOf(Formatters.formatCents(allocation.suggestedAmountCents), allocation.debt.name)
+                )
             } else {
-                "Undid extra priority payoff for ${allocation.debt.name}"
+                UiText.StringResource(R.string.msg_priority_undid_extra, listOf(allocation.debt.name))
             }
         }
     }
@@ -1010,16 +1126,20 @@ class BudgetViewModel(
                 addToParentBalance = addToParentBalance,
                 autoBudgetMonthly = autoBudgetMonthly
             )
-            val budgetNote = if (autoBudgetMonthly) " & scheduled monthly payoff" else ""
+            val budgetNote: UiText = if (autoBudgetMonthly) {
+                UiText.StringResource(R.string.msg_promo_scheduled_suffix)
+            } else {
+                UiText.DynamicString("")
+            }
             snackbarMessage.value = when {
                 savedId == 0L && promo.id != 0L ->
-                    "Removed \$0.00 0% promo \"${promo.name}\""
+                    UiText.StringResource(R.string.msg_promo_removed_zero, listOf(promo.name))
                 savedId == 0L ->
-                    "Promo balance must be above \$0.00"
+                    UiText.StringResource(R.string.msg_promo_must_be_positive)
                 promo.id == 0L ->
-                    "Added 0% promo \"${promo.name}\"$budgetNote"
+                    UiText.StringResource(R.string.msg_promo_added, listOf(promo.name, budgetNote))
                 else ->
-                    "Updated 0% promo \"${promo.name}\"$budgetNote"
+                    UiText.StringResource(R.string.msg_promo_updated, listOf(promo.name, budgetNote))
             }
         }
     }
@@ -1027,7 +1147,7 @@ class BudgetViewModel(
     fun deleteDebtPromo(promo: DebtPromoEntity) {
         viewModelScope.launch(Dispatchers.IO) {
             repository.deleteDebtPromo(promo)
-            snackbarMessage.value = "Deleted 0% promo \"${promo.name}\""
+            snackbarMessage.value = UiText.StringResource(R.string.msg_promo_deleted, listOf(promo.name))
         }
     }
 
@@ -1042,9 +1162,12 @@ class BudgetViewModel(
                 note = note.ifBlank { "0% Promo payment: ${promo.name}" }
             )
             snackbarMessage.value = if (paidOff) {
-                "Paid off and removed 0% promo \"${promo.name}\""
+                UiText.StringResource(R.string.msg_promo_paid_off, listOf(promo.name))
             } else {
-                "Applied ${Formatters.formatCents(applied)} toward \"${promo.name}\""
+                UiText.StringResource(
+                    R.string.msg_promo_applied,
+                    listOf(Formatters.formatCents(applied), promo.name)
+                )
             }
         }
     }
@@ -1059,7 +1182,10 @@ class BudgetViewModel(
                 signedAmountCents = -applied,
                 note = note.ifBlank { "Manual payment" }
             )
-            snackbarMessage.value = "Recorded ${Formatters.formatCents(applied)} payment on ${debt.name}"
+            snackbarMessage.value = UiText.StringResource(
+                R.string.msg_debt_payment_recorded,
+                listOf(Formatters.formatCents(applied), debt.name)
+            )
         }
     }
 
@@ -1072,21 +1198,27 @@ class BudgetViewModel(
                 signedAmountCents = chargeCents,
                 note = note.ifBlank { "New charge" }
             )
-            snackbarMessage.value = "Logged ${Formatters.formatCents(chargeCents)} charge on ${debt.name}"
+            snackbarMessage.value = UiText.StringResource(
+                R.string.msg_debt_charge_logged,
+                listOf(Formatters.formatCents(chargeCents), debt.name)
+            )
         }
     }
 
     fun applyMonthlyInterestNow(debt: DebtEntity) {
         if (debt.isSimpleFinSynced) {
-            snackbarMessage.value = "${debt.name} is synced with SimpleFIN — balance updates automatically via API"
+            snackbarMessage.value = UiText.StringResource(R.string.msg_debt_interest_sfin, listOf(debt.name))
             return
         }
         viewModelScope.launch(Dispatchers.IO) {
             val added = repository.applyMonthlyInterestNow(debt.id)
             snackbarMessage.value = if (added > 0L) {
-                "Added ${Formatters.formatCents(added)} monthly interest to ${debt.name}"
+                UiText.StringResource(
+                    R.string.msg_debt_interest_added,
+                    listOf(Formatters.formatCents(added), debt.name)
+                )
             } else {
-                "No interest to apply (APR, standard balance, or balance is 0)"
+                UiText.StringResource(R.string.msg_debt_interest_none)
             }
         }
     }
@@ -1095,13 +1227,20 @@ class BudgetViewModel(
         if (newAmountCents <= 0L) return
         viewModelScope.launch(Dispatchers.IO) {
             repository.saveBudgetItem(item.copy(amountCents = newAmountCents))
-            snackbarMessage.value = "Updated \"${item.title}\" to ${Formatters.formatCents(newAmountCents)}"
+            snackbarMessage.value = UiText.StringResource(
+                R.string.msg_item_updated_to,
+                listOf(item.title, Formatters.formatCents(newAmountCents))
+            )
         }
     }
 
     // --- Unified Import Review Flow (Spreadsheet, .bak Merge, SimpleFIN) ---
 
-    fun importSpreadsheetBytes(fileName: String, bytes: ByteArray) {
+    fun importSpreadsheetBytes(
+        fileName: String,
+        bytes: ByteArray,
+        localizedHeaderAliases: Map<String, String> = emptyMap()
+    ) {
         viewModelScope.launch(Dispatchers.IO) {
             val snapshot = repository.exportMetadataSnapshot()
             val result = SpreadsheetImporter.parseSpreadsheet(
@@ -1111,18 +1250,24 @@ class BudgetViewModel(
                 existingDebts = snapshot.debts,
                 existingPromos = snapshot.debtPromos,
                 existingAccounts = snapshot.bankAccounts,
-                existingGoals = snapshot.savingsGoals
+                existingGoals = snapshot.savingsGoals,
+                localizedHeaderAliases = localizedHeaderAliases
             )
             result.fold(
                 onSuccess = { draft ->
                     if (draft.totalCount == 0) {
-                        snackbarMessage.value = "No recognizable rows found in \"$fileName\""
+                        snackbarMessage.value = UiText.StringResource(R.string.msg_import_no_rows, listOf(fileName))
                     } else {
                         pendingImportDraft.value = draft
                     }
                 },
                 onFailure = { err ->
-                    snackbarMessage.value = "Could not parse spreadsheet: ${err.message ?: "Unsupported format"}"
+                    val detail: UiText = when (err) {
+                        is LocalizedException -> err.uiText
+                        else -> err.message?.takeIf { it.isNotBlank() }?.let { UiText.DynamicString(it) }
+                            ?: UiText.StringResource(R.string.msg_import_unsupported_format)
+                    }
+                    snackbarMessage.value = UiText.StringResource(R.string.msg_import_parse_error, listOf(detail))
                 }
             )
         }
@@ -1141,7 +1286,7 @@ class BudgetViewModel(
                 existingGoals = snapshot.savingsGoals
             )
             if (draft.totalCount == 0) {
-                snackbarMessage.value = "Backup file contains no entries to import"
+                snackbarMessage.value = UiText.StringResource(R.string.msg_backup_empty)
             } else {
                 pendingImportDraft.value = draft
             }
@@ -1243,7 +1388,10 @@ class BudgetViewModel(
         val existingTitles = current.items.map { Formatters.normalizeName(it.title) }.toSet()
         val deduped = newDrafts.filterNot { Formatters.normalizeName(it.title) in existingTitles }
         pendingImportDraft.value = current.copy(items = current.items + deduped)
-        snackbarMessage.value = "Added ${Formatters.pluralize(deduped.size, "recurring item")} to Bills & Income tab"
+        snackbarMessage.value = UiText.StringResource(
+            R.string.msg_added_recurring_to_tab,
+            listOf(pluralUiText(deduped.size, R.string.count_recurring_item_one, R.string.count_recurring_item_other))
+        )
     }
 
     fun dismissImportDraft() {
@@ -1255,7 +1403,7 @@ class BudgetViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             val summary = repository.applyImportDraft(draft)
             pendingImportDraft.value = null
-            snackbarMessage.value = summary.toUserMessage()
+            snackbarMessage.value = summary.toUiText()
         }
     }
 
@@ -1293,14 +1441,18 @@ class BudgetViewModel(
                     existingItems = snapshot.budgetItems
                 )
                 if (draft.totalCount == 0) {
-                    snackbarMessage.value = "Connected SimpleFIN, but no accounts were returned yet"
+                    snackbarMessage.value = UiText.StringResource(R.string.msg_sfin_connected_empty)
                 } else {
                     pendingImportDraft.value = draft
-                    snackbarMessage.value = "Connected SimpleFIN — review accounts to import"
+                    snackbarMessage.value = UiText.StringResource(R.string.msg_sfin_connected_review)
                 }
             } catch (e: Exception) {
                 simpleFinState.value = store.getState()
-                snackbarMessage.value = e.message ?: "SimpleFIN connection failed"
+                snackbarMessage.value = when (e) {
+                    is LocalizedException -> e.uiText
+                    else -> e.message?.takeIf { it.isNotBlank() }?.let { UiText.DynamicString(it) }
+                        ?: UiText.StringResource(R.string.msg_sfin_connect_failed)
+                }
             } finally {
                 isSimpleFinSyncing.value = false
             }
@@ -1313,7 +1465,7 @@ class BudgetViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             val accessUrl = store.getAccessUrl()
             if (accessUrl.isNullOrBlank()) {
-                snackbarMessage.value = "SimpleFIN is not connected"
+                snackbarMessage.value = UiText.StringResource(R.string.msg_sfin_not_connected)
                 return@launch
             }
             isSimpleFinSyncing.value = true
@@ -1331,9 +1483,13 @@ class BudgetViewModel(
                 )
                 store.setLastSyncEpochMillis(nowMs)
                 simpleFinState.value = store.getState()
-                snackbarMessage.value = summary.toUserMessage()
+                snackbarMessage.value = summary.toUiText()
             } catch (e: Exception) {
-                snackbarMessage.value = e.message ?: "SimpleFIN sync failed"
+                snackbarMessage.value = when (e) {
+                    is LocalizedException -> e.uiText
+                    else -> e.message?.takeIf { it.isNotBlank() }?.let { UiText.DynamicString(it) }
+                        ?: UiText.StringResource(R.string.msg_sfin_sync_failed)
+                }
             } finally {
                 isSimpleFinSyncing.value = false
             }
@@ -1350,7 +1506,7 @@ class BudgetViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             val accessUrl = store.getAccessUrl()
             if (accessUrl.isNullOrBlank()) {
-                snackbarMessage.value = "SimpleFIN is not connected"
+                snackbarMessage.value = UiText.StringResource(R.string.msg_sfin_not_connected)
                 return@launch
             }
             isSimpleFinSyncing.value = true
@@ -1372,21 +1528,26 @@ class BudgetViewModel(
                     if (onlyUnlinkedAccounts) {
                         val linkedCount = accountSet.accounts.count { it.id.isNotBlank() }
                         snackbarMessage.value = if (linkedCount > 0) {
-                            "No new SimpleFIN accounts found (all ${Formatters.pluralize(linkedCount, "account")} already linked)"
+                            UiText.StringResource(
+                                R.string.msg_sfin_no_new_all_linked,
+                                listOf(pluralUiText(linkedCount, R.string.count_account_one, R.string.count_account_other))
+                            )
                         } else {
-                            "No accounts returned from SimpleFIN"
+                            UiText.StringResource(R.string.msg_sfin_no_accounts_returned)
                         }
                     } else {
-                        snackbarMessage.value = "No SimpleFIN accounts returned"
+                        snackbarMessage.value = UiText.StringResource(R.string.msg_sfin_no_accounts_returned_alt)
                     }
                 } else {
                     pendingImportDraft.value = draft
                 }
             } catch (e: Exception) {
-                snackbarMessage.value = e.message ?: if (onlyUnlinkedAccounts) {
-                    "Failed to check for new SimpleFIN accounts"
-                } else {
-                    "Failed to fetch SimpleFIN accounts"
+                snackbarMessage.value = when (e) {
+                    is LocalizedException -> e.uiText
+                    else -> e.message?.takeIf { it.isNotBlank() }?.let { UiText.DynamicString(it) }
+                        ?: UiText.StringResource(
+                            if (onlyUnlinkedAccounts) R.string.msg_sfin_check_new_failed else R.string.msg_sfin_fetch_failed
+                        )
                 }
             } finally {
                 isSimpleFinSyncing.value = false
@@ -1395,10 +1556,20 @@ class BudgetViewModel(
     }
 
     suspend fun fetchSimpleFinCandidatesForLinking(): Result<List<RemoteSimpleFinCandidate>> {
-        val store = simpleFinStore ?: return Result.failure(IllegalStateException("SimpleFIN is not available"))
+        val store = simpleFinStore ?: return Result.failure(
+            LocalizedException(
+                UiText.StringResource(R.string.msg_sfin_not_available),
+                "SimpleFIN is not available"
+            )
+        )
         val accessUrl = store.getAccessUrl()
         if (accessUrl.isNullOrBlank()) {
-            return Result.failure(IllegalStateException("SimpleFIN is not connected"))
+            return Result.failure(
+                LocalizedException(
+                    UiText.StringResource(R.string.msg_sfin_not_connected),
+                    "SimpleFIN is not connected"
+                )
+            )
         }
         return withContext(Dispatchers.IO) {
             runCatching {
@@ -1422,10 +1593,16 @@ class BudgetViewModel(
                         val displayName = SimpleFinMapper.buildAccountDisplayName(sfAcc, orgName)
                         val kind = SimpleFinMapper.classifyAccount(sfAcc, orgName)
                         val isDebt = kind == SimpleFinAccountKind.DEBT
-                        val typeLabel = if (isDebt) {
-                            SimpleFinMapper.classifyDebtSubtype(sfAcc, orgName).displayName
+                        val typeLabel: String
+                        val typeLabelRes: Int
+                        if (isDebt) {
+                            val dt = SimpleFinMapper.classifyDebtSubtype(sfAcc, orgName)
+                            typeLabel = dt.displayName
+                            typeLabelRes = dt.labelRes
                         } else {
-                            (kind.toBankAccountTypeOrNull() ?: BankAccountType.CHECKING).displayName
+                            val bt = kind.toBankAccountTypeOrNull() ?: BankAccountType.CHECKING
+                            typeLabel = bt.displayName
+                            typeLabelRes = bt.labelRes
                         }
                         val balanceCents = SimpleFinClient.parseAmountToCents(sfAcc.balance)
                         RemoteSimpleFinCandidate(
@@ -1435,6 +1612,7 @@ class BudgetViewModel(
                             balanceCents = if (isDebt) kotlin.math.abs(balanceCents) else balanceCents,
                             isDebt = isDebt,
                             typeLabel = typeLabel,
+                            typeLabelRes = typeLabelRes,
                             alreadyLinkedLocalName = linkedAccBySfin[sfAcc.id] ?: linkedDebtBySfin[sfAcc.id]
                         )
                     }
@@ -1456,9 +1634,13 @@ class BudgetViewModel(
                     simpleFinKind = simpleFinKind,
                     simpleFinId = simpleFinId
                 )
-                snackbarMessage.value = "Merged into \"${result.mergedName}\" (SimpleFIN values kept)"
+                snackbarMessage.value = UiText.StringResource(R.string.msg_sfin_merged_into, listOf(result.mergedName))
             } catch (e: Exception) {
-                snackbarMessage.value = e.message ?: "Failed to merge accounts"
+                snackbarMessage.value = when (e) {
+                    is LocalizedException -> e.uiText
+                    else -> e.message?.takeIf { it.isNotBlank() }?.let { UiText.DynamicString(it) }
+                        ?: UiText.StringResource(R.string.msg_sfin_merge_failed)
+                }
             }
         }
     }
@@ -1482,14 +1664,23 @@ class BudgetViewModel(
                     store.setLastSyncEpochMillis(nowMs)
                     simpleFinState.value = store.getState()
                 }
-                snackbarMessage.value = buildString {
-                    append("Linked & merged with \"${result.mergedName}\"")
-                    if (result.transactionsImported > 0) {
-                        append(" (${Formatters.pluralize(result.transactionsImported, "item")} imported)")
-                    }
+                snackbarMessage.value = if (result.transactionsImported > 0) {
+                    UiText.StringResource(
+                        R.string.msg_sfin_linked_merged_imported,
+                        listOf(
+                            result.mergedName,
+                            pluralUiText(result.transactionsImported, R.string.count_item_one, R.string.count_item_other)
+                        )
+                    )
+                } else {
+                    UiText.StringResource(R.string.msg_sfin_linked_merged, listOf(result.mergedName))
                 }
             } catch (e: Exception) {
-                snackbarMessage.value = e.message ?: "Failed to link SimpleFIN account"
+                snackbarMessage.value = when (e) {
+                    is LocalizedException -> e.uiText
+                    else -> e.message?.takeIf { it.isNotBlank() }?.let { UiText.DynamicString(it) }
+                        ?: UiText.StringResource(R.string.msg_sfin_link_failed)
+                }
             }
         }
     }
@@ -1510,35 +1701,39 @@ class BudgetViewModel(
         val store = simpleFinStore ?: return
         store.clearCredentials()
         simpleFinState.value = store.getState()
-        snackbarMessage.value = "Disconnected SimpleFIN (local accounts & history kept)"
+        snackbarMessage.value = UiText.StringResource(R.string.msg_sfin_disconnected)
     }
 
     // --- App Settings (Reminders, App Lock, Transaction Storage Pruning) ---
 
     fun setBillRemindersEnabled(enabled: Boolean) {
-        val ctx = appContext ?: return
-        AppPreferences.setBillRemindersEnabled(ctx, enabled)
-        appSettings.value = AppPreferences.load(ctx)
-        snackbarMessage.value = if (enabled) "Bill due reminders enabled" else "Bill due reminders turned off"
+        val store = preferencesStore ?: return
+        store.setBillRemindersEnabled(enabled)
+        appSettings.value = store.load()
+        snackbarMessage.value = UiText.StringResource(
+            if (enabled) R.string.msg_bill_reminders_on else R.string.msg_bill_reminders_off
+        )
     }
 
     fun setReminderDaysAhead(days: Int) {
-        val ctx = appContext ?: return
-        AppPreferences.setReminderDaysAhead(ctx, days)
-        appSettings.value = AppPreferences.load(ctx)
+        val store = preferencesStore ?: return
+        store.setReminderDaysAhead(days)
+        appSettings.value = store.load()
     }
 
     fun setPromoRemindersEnabled(enabled: Boolean) {
-        val ctx = appContext ?: return
-        AppPreferences.setPromoRemindersEnabled(ctx, enabled)
-        appSettings.value = AppPreferences.load(ctx)
+        val store = preferencesStore ?: return
+        store.setPromoRemindersEnabled(enabled)
+        appSettings.value = store.load()
     }
 
     fun setAppLockEnabled(enabled: Boolean) {
-        val ctx = appContext ?: return
-        AppPreferences.setAppLockEnabled(ctx, enabled)
-        appSettings.value = AppPreferences.load(ctx)
-        snackbarMessage.value = if (enabled) "Device App Lock enabled" else "Device App Lock disabled"
+        val store = preferencesStore ?: return
+        store.setAppLockEnabled(enabled)
+        appSettings.value = store.load()
+        snackbarMessage.value = UiText.StringResource(
+            if (enabled) R.string.msg_app_lock_on else R.string.msg_app_lock_off
+        )
     }
 
     fun setMaxPaycheckAllocationPercent(percent: Int) {
@@ -1546,20 +1741,20 @@ class BudgetViewModel(
             AppPreferences.MIN_PAYCHECK_ALLOCATION_PERCENT,
             AppPreferences.MAX_PAYCHECK_ALLOCATION_PERCENT
         )
-        val ctx = appContext
-        if (ctx != null) {
-            AppPreferences.setMaxPaycheckAllocationPercent(ctx, clamped)
-            appSettings.value = AppPreferences.load(ctx)
+        val store = preferencesStore
+        if (store != null) {
+            store.setMaxPaycheckAllocationPercent(clamped)
+            appSettings.value = store.load()
         } else {
             appSettings.value = appSettings.value.copy(maxPaycheckAllocationPercent = clamped)
         }
     }
 
     fun setSurplusAllocationOrder(order: SurplusAllocationOrder) {
-        val ctx = appContext
-        if (ctx != null) {
-            AppPreferences.setSurplusAllocationOrder(ctx, order)
-            appSettings.value = AppPreferences.load(ctx)
+        val store = preferencesStore
+        if (store != null) {
+            store.setSurplusAllocationOrder(order)
+            appSettings.value = store.load()
         } else {
             appSettings.value = appSettings.value.copy(surplusAllocationOrder = order)
         }
@@ -1569,16 +1764,19 @@ class BudgetViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             val removed = repository.pruneOldUnmatchedSyncedTransactions(olderThanDays)
             snackbarMessage.value = if (removed > 0) {
-                "Cleaned up ${Formatters.pluralize(removed, "old synced item")}"
+                UiText.StringResource(
+                    R.string.msg_pruned_items,
+                    listOf(pluralUiText(removed, R.string.count_old_synced_item_one, R.string.count_old_synced_item_other))
+                )
             } else {
-                "No old unmatched synced items found to clean up"
+                UiText.StringResource(R.string.msg_pruned_none)
             }
         }
     }
 
     // --- Exports & Backups ---
 
-    private suspend fun prepareMonthlyExportContext(yearMonth: YearMonth): MonthlyExportContext {
+    suspend fun prepareMonthlyExportData(yearMonth: YearMonth): MonthlyExportData = withContext(Dispatchers.IO) {
         val rawSnapshot = repository.exportMetadataSnapshot()
         val settings = appSettings.value
         val recordMap = rawSnapshot.occurrences.associateBy { it.budgetItemId to it.scheduledDateEpochDay }
@@ -1616,46 +1814,7 @@ class BudgetViewModel(
             surplusAllocationOrder = settings.surplusAllocationOrder,
             debtPromos = snapshot.debtPromos
         )
-        return MonthlyExportContext(snapshot, occs, plan)
-    }
-
-    suspend fun buildXlsxExport(yearMonth: YearMonth): ByteArray = withContext(Dispatchers.IO) {
-        val ctx = prepareMonthlyExportContext(yearMonth)
-        SpreadsheetExporter.exportToXlsx(
-            yearMonth = yearMonth,
-            occurrences = ctx.occurrences,
-            items = ctx.snapshot.budgetItems,
-            debts = ctx.snapshot.debts,
-            accounts = ctx.snapshot.bankAccounts,
-            paycheckPlan = ctx.paycheckPlan,
-            debtPromos = ctx.snapshot.debtPromos
-        )
-    }
-
-    suspend fun buildCsvExport(yearMonth: YearMonth): ByteArray = withContext(Dispatchers.IO) {
-        val ctx = prepareMonthlyExportContext(yearMonth)
-        SpreadsheetExporter.exportToCsv(
-            yearMonth = yearMonth,
-            occurrences = ctx.occurrences,
-            debts = ctx.snapshot.debts,
-            accounts = ctx.snapshot.bankAccounts,
-            paycheckPlan = ctx.paycheckPlan,
-            debtPromos = ctx.snapshot.debtPromos,
-            items = ctx.snapshot.budgetItems
-        )
-    }
-
-    suspend fun buildPdfExport(yearMonth: YearMonth): ByteArray = withContext(Dispatchers.IO) {
-        val ctx = prepareMonthlyExportContext(yearMonth)
-        PdfReportExporter.exportMonthlyPdf(
-            yearMonth = yearMonth,
-            occurrences = ctx.occurrences,
-            items = ctx.snapshot.budgetItems,
-            debts = ctx.snapshot.debts,
-            accounts = ctx.snapshot.bankAccounts,
-            paycheckPlan = ctx.paycheckPlan,
-            debtPromos = ctx.snapshot.debtPromos
-        )
+        MonthlyExportData(snapshot, occs, plan)
     }
 
     suspend fun buildBackupBytes(): ByteArray = withContext(Dispatchers.IO) {
@@ -1670,26 +1829,20 @@ class BudgetViewModel(
     fun restoreBackup(backup: BudgetBackupFile) {
         viewModelScope.launch(Dispatchers.IO) {
             val restored = repository.restoreSnapshot(BackupManager.toSnapshot(backup))
-            val parts = buildList {
-                if (restored.budgetItems > 0) add(Formatters.pluralize(restored.budgetItems, "bill or income"))
-                if (restored.bankAccounts > 0) add(Formatters.pluralize(restored.bankAccounts, "account"))
-                if (restored.savingsGoals > 0) add(Formatters.pluralize(restored.savingsGoals, "goal"))
-                if (restored.debts > 0) add(Formatters.pluralize(restored.debts, "card or loan"))
-                if (restored.debtPromos > 0) add(Formatters.pluralize(restored.debtPromos, "0% promo"))
+            val parts = buildList<UiText> {
+                if (restored.budgetItems > 0) add(pluralUiText(restored.budgetItems, R.string.count_bill_or_income_one, R.string.count_bill_or_income_other))
+                if (restored.bankAccounts > 0) add(pluralUiText(restored.bankAccounts, R.string.count_account_one, R.string.count_account_other))
+                if (restored.savingsGoals > 0) add(pluralUiText(restored.savingsGoals, R.string.count_goal_one, R.string.count_goal_other))
+                if (restored.debts > 0) add(pluralUiText(restored.debts, R.string.count_card_or_loan_one, R.string.count_card_or_loan_other))
+                if (restored.debtPromos > 0) add(pluralUiText(restored.debtPromos, R.string.count_promo_one, R.string.count_promo_other))
             }
             snackbarMessage.value = if (parts.isEmpty()) {
-                "Restored empty backup"
+                UiText.StringResource(R.string.msg_restored_empty)
             } else {
-                "Restored ${parts.joinToString(", ")}"
+                UiText.StringResource(R.string.msg_restored_parts, listOf(UiText.Joined(parts, ", ")))
             }
         }
     }
-
-    private data class MonthlyExportContext(
-        val snapshot: BackupSnapshot,
-        val occurrences: List<ScheduledOccurrence>,
-        val paycheckPlan: MonthlyPaycheckPlan
-    )
 
     private data class FinancialSnapshot(
         val selectedMonth: YearMonth,
@@ -1750,7 +1903,7 @@ class BudgetViewModel(
     private data class ExtraUiData(
         val prefillBudgetItemDraft: ImportBudgetItemDraft?,
         val appSettings: AppSettingsState,
-        val snackbarMessage: String?
+        val snackbarMessage: UiText?
     )
 
     private data class EphemeralUiData(
@@ -1760,17 +1913,17 @@ class BudgetViewModel(
         val pendingImportDraft: ImportReviewDraft?,
         val prefillBudgetItemDraft: ImportBudgetItemDraft?,
         val appSettings: AppSettingsState,
-        val snackbarMessage: String?
+        val snackbarMessage: UiText?
     )
 
     class Factory(
         private val repository: BudgetRepository,
         private val simpleFinStore: SimpleFinCredentialStore? = null,
-        private val appContext: Context? = null
+        private val preferencesStore: AppPreferencesStore? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return BudgetViewModel(repository, simpleFinStore, appContext) as T
+            return BudgetViewModel(repository, simpleFinStore, preferencesStore) as T
         }
     }
 }

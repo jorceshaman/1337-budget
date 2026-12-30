@@ -1,5 +1,6 @@
 package com.danielsapps.budget1337.export
 
+import com.danielsapps.budget1337.R
 import com.danielsapps.budget1337.data.local.AccountTransactionEntity
 import com.danielsapps.budget1337.data.local.BankAccountEntity
 import com.danielsapps.budget1337.data.local.BudgetItemEntity
@@ -12,6 +13,8 @@ import com.danielsapps.budget1337.data.local.PaycheckDebtPaymentEntity
 import com.danielsapps.budget1337.data.local.SavingsGoalEntity
 import com.danielsapps.budget1337.data.repository.BackupSnapshot
 import com.danielsapps.budget1337.domain.Formatters
+import com.danielsapps.budget1337.ui.i18n.LocalizedException
+import com.danielsapps.budget1337.ui.i18n.UiText
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.ByteArrayInputStream
@@ -86,8 +89,11 @@ object BackupManager {
                 bytes.toString(Charsets.UTF_8)
             }
             val parsed = json.decodeFromString<BudgetBackupFile>(content)
-            require(parsed.schemaVersion in 1..BudgetBackupFile.CURRENT_SCHEMA_VERSION) {
-                "Unsupported backup version: ${parsed.schemaVersion}"
+            if (parsed.schemaVersion !in 1..BudgetBackupFile.CURRENT_SCHEMA_VERSION) {
+                throw LocalizedException(
+                    UiText.StringResource(R.string.err_unsupported_backup_version, listOf(parsed.schemaVersion)),
+                    "Unsupported backup version: ${parsed.schemaVersion}"
+                )
             }
             parsed
         }
@@ -279,6 +285,15 @@ object BackupManager {
             sourceLabel = sourceLabel,
             sourceType = ImportSourceType.BACKUP_MERGE,
             summaryNote = "Backup v${backup.schemaVersion} • Choose entries to add or update",
+            sourceLabelUiText = if (sourceLabel == "Backup (.bak)") {
+                UiText.StringResource(R.string.review_source_backup)
+            } else {
+                UiText.DynamicString(sourceLabel)
+            },
+            summaryNoteUiText = UiText.StringResource(
+                R.string.review_summary_backup,
+                listOf(backup.schemaVersion)
+            ),
             items = items,
             debts = debts,
             promos = promos,

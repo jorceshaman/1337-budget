@@ -35,14 +35,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.danielsapps.budget1337.R
 import com.danielsapps.budget1337.data.local.BankAccountEntity
 import com.danielsapps.budget1337.data.local.DebtEntity
 import com.danielsapps.budget1337.domain.Formatters
 import com.danielsapps.budget1337.export.MergeTargetKind
 import com.danielsapps.budget1337.ui.RemoteSimpleFinCandidate
+import com.danielsapps.budget1337.ui.i18n.LocalizedException
 import com.danielsapps.budget1337.ui.theme.AppIcons
 import com.danielsapps.budget1337.ui.theme.LocalFinanceColors
 import kotlinx.coroutines.launch
@@ -78,6 +83,8 @@ fun LinkSimpleFinAccountDialog(
     onLinkWithRemoteSimpleFin: (RemoteSimpleFinCandidate) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
     val finance = LocalFinanceColors.current
     val scope = rememberCoroutineScope()
 
@@ -107,7 +114,13 @@ fun LinkSimpleFinAccountDialog(
             val res = onFetchRemoteSimpleFin()
             res.fold(
                 onSuccess = { list -> remoteCandidates = list },
-                onFailure = { err -> remoteError = err.message ?: "Failed to load SimpleFIN accounts" }
+                onFailure = { err ->
+                    remoteError = when (err) {
+                        is LocalizedException -> err.uiText.asString(context)
+                        else -> err.message?.takeIf { it.isNotBlank() }
+                            ?: resources.getString(R.string.link_sfin_load_error)
+                    }
+                }
             )
             isLoadingRemote = false
         }
@@ -142,7 +155,7 @@ fun LinkSimpleFinAccountDialog(
                     tint = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = "Link & Merge with SimpleFIN",
+                    text = stringResource(R.string.link_sfin_title),
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -170,7 +183,7 @@ fun LinkSimpleFinAccountDialog(
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
-                            text = "Merging existing entry:",
+                            text = stringResource(R.string.link_sfin_merging_label),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -190,7 +203,7 @@ fun LinkSimpleFinAccountDialog(
                     color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
                 ) {
                     Text(
-                        text = "If details conflict (name, balance, account type), SimpleFIN's imported values will be kept. Your linked bills, goals, 0% promos, history, and debt settings (APR, min pay, due day) are preserved, and auto-interest is disabled.",
+                        text = stringResource(R.string.link_sfin_conflict_policy),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.padding(10.dp)
@@ -200,7 +213,7 @@ fun LinkSimpleFinAccountDialog(
                 // Section 1: Already-imported SimpleFIN accounts & debts
                 if (existingSfinAccounts.isNotEmpty() || existingSfinDebts.isNotEmpty()) {
                     Text(
-                        text = "Already Imported SimpleFIN Accounts",
+                        text = stringResource(R.string.link_sfin_existing_header),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -212,7 +225,7 @@ fun LinkSimpleFinAccountDialog(
                             (selection as SimpleFinLinkSelection.ExistingLocal).id == acc.id
                         MergeCandidateRow(
                             title = acc.name,
-                            subtitle = "${acc.type.displayName} • Synced with SimpleFIN",
+                            subtitle = stringResource(R.string.link_sfin_synced_sub, acc.type.localizedName()),
                             balanceText = Formatters.formatCents(acc.balanceCents),
                             balanceColor = if (acc.balanceCents >= 0L) finance.income else finance.expense,
                             selected = isSelected,
@@ -232,7 +245,7 @@ fun LinkSimpleFinAccountDialog(
                             (selection as SimpleFinLinkSelection.ExistingLocal).id == debt.id
                         MergeCandidateRow(
                             title = debt.name,
-                            subtitle = "${debt.debtType.displayName} • Synced with SimpleFIN",
+                            subtitle = stringResource(R.string.link_sfin_synced_sub, debt.debtType.localizedName()),
                             balanceText = Formatters.formatCents(debt.currentBalanceCents),
                             balanceColor = finance.expense,
                             selected = isSelected,
@@ -256,7 +269,7 @@ fun LinkSimpleFinAccountDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "SimpleFIN Bridge Accounts",
+                            text = stringResource(R.string.link_sfin_bridge_header),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
@@ -270,7 +283,7 @@ fun LinkSimpleFinAccountDialog(
                             Icon(AppIcons.Sync, contentDescription = null, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
-                                text = if (remoteCandidates == null) "Fetch" else "Refresh",
+                                text = stringResource(if (remoteCandidates == null) R.string.action_fetch else R.string.action_refresh),
                                 style = MaterialTheme.typography.labelSmall,
                                 maxLines = 1,
                                 softWrap = false
@@ -289,7 +302,7 @@ fun LinkSimpleFinAccountDialog(
                             CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = "Fetching SimpleFIN accounts…",
+                                text = stringResource(R.string.link_sfin_fetching),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -307,11 +320,13 @@ fun LinkSimpleFinAccountDialog(
                     unlinkedRemoteCandidates?.let { list ->
                         if (list.isEmpty()) {
                             Text(
-                                text = if (existingSfinAccounts.isNotEmpty() || existingSfinDebts.isNotEmpty()) {
-                                    "All SimpleFIN accounts are already listed above."
-                                } else {
-                                    "No accounts returned from SimpleFIN."
-                                },
+                                text = stringResource(
+                                    if (existingSfinAccounts.isNotEmpty() || existingSfinDebts.isNotEmpty()) {
+                                        R.string.link_sfin_all_listed
+                                    } else {
+                                        R.string.link_sfin_none_returned
+                                    }
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -319,10 +334,12 @@ fun LinkSimpleFinAccountDialog(
                             list.forEach { candidate ->
                                 val isSelected = selection is SimpleFinLinkSelection.Remote &&
                                     (selection as SimpleFinLinkSelection.Remote).candidate.account.id == candidate.account.id
+                                val unlinkedTag = stringResource(R.string.link_sfin_unlinked_tag)
+                                val localizedType = stringResource(candidate.typeLabelRes)
                                 val subtitle = buildList {
-                                    add(candidate.typeLabel)
+                                    add(localizedType)
                                     if (candidate.orgName.isNotBlank()) add(candidate.orgName)
-                                    add("Unlinked in app")
+                                    add(unlinkedTag)
                                 }.joinToString(" • ")
                                 MergeCandidateRow(
                                     title = candidate.displayName,
@@ -337,7 +354,7 @@ fun LinkSimpleFinAccountDialog(
                     }
                 } else if (existingSfinAccounts.isEmpty() && existingSfinDebts.isEmpty()) {
                     Text(
-                        text = "Connect SimpleFIN Bridge in the More tab first, or import SimpleFIN accounts to merge with this entry.",
+                        text = stringResource(R.string.link_sfin_connect_first),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -357,12 +374,12 @@ fun LinkSimpleFinAccountDialog(
                     }
                 }
             ) {
-                Text("Link & Merge", maxLines = 1, softWrap = false)
+                Text(stringResource(R.string.link_sfin_confirm), maxLines = 1, softWrap = false)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", maxLines = 1, softWrap = false)
+                Text(stringResource(R.string.action_cancel), maxLines = 1, softWrap = false)
             }
         }
     )

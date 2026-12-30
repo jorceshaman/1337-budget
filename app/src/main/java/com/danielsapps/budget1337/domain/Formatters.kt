@@ -1,5 +1,9 @@
 package com.danielsapps.budget1337.domain
 
+import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import com.danielsapps.budget1337.R
 import com.danielsapps.budget1337.data.local.BudgetItemEntity
 import com.danielsapps.budget1337.data.model.MonthlyScheduleMode
 import com.danielsapps.budget1337.data.model.RecurrenceFrequency
@@ -105,11 +109,14 @@ object Formatters {
         }
     }
 
-    fun formatDate(date: LocalDate): String = date.format(shortDateFormatter)
+    fun formatDate(date: LocalDate): String =
+        date.format(shortDateFormatter.withLocale(Locale.getDefault()))
 
-    fun formatMonthDay(date: LocalDate): String = date.format(monthDayFormatter)
+    fun formatMonthDay(date: LocalDate): String =
+        date.format(monthDayFormatter.withLocale(Locale.getDefault()))
 
-    fun formatYearMonth(yearMonth: YearMonth): String = yearMonth.format(monthYearFormatter)
+    fun formatYearMonth(yearMonth: YearMonth): String =
+        yearMonth.format(monthYearFormatter.withLocale(Locale.getDefault()))
 
     fun ordinalSuffix(day: Int): String {
         if (day in 11..13) return "${day}th"
@@ -119,6 +126,13 @@ object Formatters {
             3 -> "${day}rd"
             else -> "${day}th"
         }
+    }
+
+    fun ordinalDay(day: Int, context: Context? = null): String {
+        if (context == null || Locale.getDefault().language.equals("en", ignoreCase = true)) {
+            return ordinalSuffix(day)
+        }
+        return context.getString(R.string.ordinal_day_format, day)
     }
 
     fun dayOfWeekName(dayOfWeekValue: Int, short: Boolean = false): String {
@@ -185,4 +199,87 @@ object Formatters {
             }
         }
     }
+
+    fun describeSchedule(item: BudgetItemEntity, context: Context): String {
+        val startDate = LocalDate.ofEpochDay(item.startDateEpochDay)
+        val interval = item.interval.coerceAtLeast(1)
+        return when (item.frequency) {
+            RecurrenceFrequency.ONE_TIME -> {
+                val firstSlot = RecurrenceCalculator.firstOneTimePaybackSlot(item)
+                if (firstSlot != null) {
+                    context.getString(
+                        R.string.schedule_one_time_split,
+                        firstSlot.installmentCount,
+                        item.paybackSplitFrequency.localizedName(context),
+                        formatCents(firstSlot.amountCents),
+                        formatDate(firstSlot.date)
+                    )
+                } else {
+                    context.getString(R.string.schedule_one_time_on, formatDate(startDate))
+                }
+            }
+            RecurrenceFrequency.WEEKLY -> {
+                val dow = dayOfWeekName(item.dayOfWeek)
+                when (interval) {
+                    1 -> context.getString(R.string.schedule_weekly_on, dow)
+                    2 -> context.getString(R.string.schedule_biweekly_on, dow)
+                    else -> context.getString(R.string.schedule_every_n_weeks_on, interval, dow)
+                }
+            }
+            RecurrenceFrequency.MONTHLY -> {
+                val prefix = if (interval == 1) {
+                    context.getString(R.string.schedule_monthly_prefix)
+                } else {
+                    context.getString(R.string.schedule_every_n_months_prefix, interval)
+                }
+                when (item.scheduleMode) {
+                    MonthlyScheduleMode.DAY_OF_MONTH -> context.getString(
+                        R.string.schedule_prefix_on_the,
+                        prefix,
+                        ordinalDay(item.dayOfMonth, context)
+                    )
+                    MonthlyScheduleMode.NTH_WEEKDAY -> {
+                        val joiner = context.getString(R.string.label_and_joiner)
+                        val ordinals = WeekdayOrdinal.parseOrdinals(item.weekOrdinalsCsv)
+                            .joinToString(joiner) { it.localizedName(context) }
+                        val dow = dayOfWeekName(item.dayOfWeek)
+                        context.getString(R.string.schedule_prefix_on_ordinal_dow, prefix, ordinals, dow)
+                    }
+                }
+            }
+            RecurrenceFrequency.YEARLY -> {
+                val prefix = if (interval == 1) {
+                    context.getString(R.string.schedule_yearly_prefix)
+                } else {
+                    context.getString(R.string.schedule_every_n_years_prefix, interval)
+                }
+                val month = monthName(item.monthOfYear)
+                when (item.scheduleMode) {
+                    MonthlyScheduleMode.DAY_OF_MONTH -> context.getString(
+                        R.string.schedule_prefix_on_month_day,
+                        prefix,
+                        month,
+                        ordinalDay(item.dayOfMonth, context)
+                    )
+                    MonthlyScheduleMode.NTH_WEEKDAY -> {
+                        val joiner = context.getString(R.string.label_and_joiner)
+                        val ordinals = WeekdayOrdinal.parseOrdinals(item.weekOrdinalsCsv)
+                            .joinToString(joiner) { it.localizedName(context) }
+                        val dow = dayOfWeekName(item.dayOfWeek)
+                        context.getString(
+                            R.string.schedule_prefix_on_ordinal_dow_of_month,
+                            prefix,
+                            ordinals,
+                            dow,
+                            month
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    fun describeScheduleLocalized(item: BudgetItemEntity): String =
+        describeSchedule(item, LocalContext.current)
 }

@@ -1,5 +1,7 @@
 package com.danielsapps.budget1337.export
 
+import android.content.Context
+import com.danielsapps.budget1337.R
 import com.danielsapps.budget1337.data.local.BankAccountEntity
 import com.danielsapps.budget1337.data.local.BudgetItemEntity
 import com.danielsapps.budget1337.data.local.DebtEntity
@@ -10,6 +12,7 @@ import com.danielsapps.budget1337.domain.Formatters
 import com.danielsapps.budget1337.domain.MonthlyPaycheckPlan
 import com.danielsapps.budget1337.domain.ScheduledOccurrence
 import java.io.ByteArrayOutputStream
+import java.time.LocalDate
 import java.time.YearMonth
 import java.util.Locale
 import java.util.zip.ZipEntry
@@ -20,6 +23,8 @@ import java.util.zip.ZipOutputStream
  * without external dependencies or OAuth configuration.
  */
 object SpreadsheetExporter {
+
+    private val INVALID_SHEET_NAME_CHARS = Regex("[\\\\/?*\\[\\]:]")
 
     private sealed class CellValue {
         data class Text(val value: String, val bold: Boolean = false) : CellValue()
@@ -33,6 +38,31 @@ object SpreadsheetExporter {
         val rows: List<List<CellValue>>
     )
 
+    private fun s(context: Context?, resId: Int, fallback: String, vararg args: Any): String {
+        if (context == null) {
+            return if (args.isEmpty()) fallback else String.format(Locale.US, fallback, *args)
+        }
+        return if (args.isEmpty()) context.getString(resId) else context.getString(resId, *args)
+    }
+
+    private fun sanitizeSheetName(raw: String, usedNames: MutableSet<String>): String {
+        val cleaned = raw.replace(INVALID_SHEET_NAME_CHARS, " ").trim().ifEmpty { "Sheet" }
+        var candidate = cleaned.take(31).trimEnd()
+        if (usedNames.add(candidate.lowercase(Locale.ROOT))) {
+            return candidate
+        }
+        var suffix = 2
+        while (true) {
+            val tag = " $suffix"
+            val baseLen = (31 - tag.length).coerceAtLeast(1)
+            candidate = cleaned.take(baseLen).trimEnd() + tag
+            if (usedNames.add(candidate.lowercase(Locale.ROOT))) {
+                return candidate
+            }
+            suffix++
+        }
+    }
+
     fun exportToXlsx(
         yearMonth: YearMonth,
         occurrences: List<ScheduledOccurrence>,
@@ -40,7 +70,8 @@ object SpreadsheetExporter {
         debts: List<DebtEntity>,
         accounts: List<BankAccountEntity> = emptyList(),
         paycheckPlan: MonthlyPaycheckPlan? = null,
-        debtPromos: List<DebtPromoEntity> = emptyList()
+        debtPromos: List<DebtPromoEntity> = emptyList(),
+        context: Context? = null
     ): ByteArray {
         val debtMap = debts.associateBy { it.id }
         val accountMap = accounts.associateBy { it.id }
@@ -64,58 +95,76 @@ object SpreadsheetExporter {
         val totalGoalSaved = goalSummaries.sumOf { it.goal.savedAmountCents }
         val totalGoalTarget = goalSummaries.sumOf { it.goal.targetAmountCents }
 
+        val labelFull = s(context, R.string.label_full, "Full")
+        val labelGoal = s(context, R.string.label_goal, "Goal")
+        val labelYes = s(context, R.string.label_yes, "Yes")
+        val labelNo = s(context, R.string.label_no, "No")
+        val labelEnabled = s(context, R.string.label_enabled, "Enabled")
+        val labelOff = s(context, R.string.label_off, "Off")
+        val labelReceived = s(context, R.string.label_received, "Received")
+        val labelPaid = s(context, R.string.label_paid, "Paid")
+        val labelScheduled = s(context, R.string.label_scheduled, "Scheduled")
+        val labelTotals = s(context, R.string.export_row_totals, "TOTALS")
+
         // Sheet 1: Summary
         val summaryRows = listOf(
-            listOf(CellValue.Text("1337 Budgeting - Monthly Report", bold = true), CellValue.Text(Formatters.formatYearMonth(yearMonth), bold = true)),
+            listOf(
+                CellValue.Text(s(context, R.string.export_report_title, "1337 Budgeting - Monthly Report"), bold = true),
+                CellValue.Text(Formatters.formatYearMonth(yearMonth), bold = true)
+            ),
             emptyList(),
-            listOf(CellValue.Text("Metric", bold = true), CellValue.Text("Amount", bold = true)),
-            listOf(CellValue.Text("Total Scheduled Income & Paychecks"), CellValue.Currency(totalIncomeCents)),
-            listOf(CellValue.Text("Total Scheduled Bills & Debt Payments"), CellValue.Currency(totalExpenseCents)),
-            listOf(CellValue.Text("Left Over (Income - Bills/Debt)", bold = true), CellValue.Formula("B4-B5", isCurrency = true, bold = true)),
-            listOf(CellValue.Text("Income Received"), CellValue.Currency(receivedIncomeCents)),
-            listOf(CellValue.Text("Bills & Debt Paid"), CellValue.Currency(paidExpenseCents)),
+            listOf(
+                CellValue.Text(s(context, R.string.export_col_metric, "Metric"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_amount, "Amount"), bold = true)
+            ),
+            listOf(CellValue.Text(s(context, R.string.export_metric_total_income, "Total Scheduled Income & Paychecks")), CellValue.Currency(totalIncomeCents)),
+            listOf(CellValue.Text(s(context, R.string.export_metric_total_expense, "Total Scheduled Bills & Debt Payments")), CellValue.Currency(totalExpenseCents)),
+            listOf(CellValue.Text(s(context, R.string.export_metric_left_over, "Left Over (Income - Bills/Debt)"), bold = true), CellValue.Formula("B4-B5", isCurrency = true, bold = true)),
+            listOf(CellValue.Text(s(context, R.string.export_metric_income_received, "Income Received")), CellValue.Currency(receivedIncomeCents)),
+            listOf(CellValue.Text(s(context, R.string.export_metric_bills_paid, "Bills & Debt Paid")), CellValue.Currency(paidExpenseCents)),
             emptyList(),
-            listOf(CellValue.Text("Checking & Cash Balance", bold = true), CellValue.Currency(totalCheckingCents, bold = true)),
-            listOf(CellValue.Text("Savings, Money Market & CD Balance", bold = true), CellValue.Currency(totalSavingsCents, bold = true)),
-            listOf(CellValue.Text("Total Cash & Savings", bold = true), CellValue.Formula("B10+B11", isCurrency = true, bold = true)),
-            listOf(CellValue.Text("Investments, Retirement & HSA", bold = true), CellValue.Currency(totalInvestmentsCents, bold = true)),
-            listOf(CellValue.Text("Total Assets", bold = true), CellValue.Formula("B12+B13", isCurrency = true, bold = true)),
-            listOf(CellValue.Text("Total Goals Saved"), CellValue.Currency(totalGoalSaved)),
-            listOf(CellValue.Text("Total Goals Target"), CellValue.Currency(totalGoalTarget)),
+            listOf(CellValue.Text(s(context, R.string.export_metric_checking_cash, "Checking & Cash Balance"), bold = true), CellValue.Currency(totalCheckingCents, bold = true)),
+            listOf(CellValue.Text(s(context, R.string.export_metric_savings_cd, "Savings, Money Market & CD Balance"), bold = true), CellValue.Currency(totalSavingsCents, bold = true)),
+            listOf(CellValue.Text(s(context, R.string.export_metric_total_cash_savings, "Total Cash & Savings"), bold = true), CellValue.Formula("B10+B11", isCurrency = true, bold = true)),
+            listOf(CellValue.Text(s(context, R.string.export_metric_investments_hsa, "Investments, Retirement & HSA"), bold = true), CellValue.Currency(totalInvestmentsCents, bold = true)),
+            listOf(CellValue.Text(s(context, R.string.export_metric_total_assets, "Total Assets"), bold = true), CellValue.Formula("B12+B13", isCurrency = true, bold = true)),
+            listOf(CellValue.Text(s(context, R.string.export_metric_goals_saved, "Total Goals Saved")), CellValue.Currency(totalGoalSaved)),
+            listOf(CellValue.Text(s(context, R.string.export_metric_goals_target, "Total Goals Target")), CellValue.Currency(totalGoalTarget)),
             emptyList(),
-            listOf(CellValue.Text("Total Active Debt Balance", bold = true), CellValue.Currency(totalDebtBalance, bold = true)),
-            listOf(CellValue.Text("Estimated Net Worth (Assets - Debts)", bold = true), CellValue.Formula("B14-B18", isCurrency = true, bold = true)),
-            listOf(CellValue.Text("Est. Monthly Interest Across All Debts"), CellValue.Currency(totalEstMonthlyInterest))
+            listOf(CellValue.Text(s(context, R.string.export_metric_total_debt, "Total Active Debt Balance"), bold = true), CellValue.Currency(totalDebtBalance, bold = true)),
+            listOf(CellValue.Text(s(context, R.string.export_metric_net_worth, "Estimated Net Worth (Assets - Debts)"), bold = true), CellValue.Formula("B14-B18", isCurrency = true, bold = true)),
+            listOf(CellValue.Text(s(context, R.string.export_metric_est_monthly_interest, "Est. Monthly Interest Across All Debts")), CellValue.Currency(totalEstMonthlyInterest))
         )
 
         // Sheet 2: Monthly Schedule
         val scheduleRows = mutableListOf<List<CellValue>>()
         scheduleRows.add(
             listOf(
-                CellValue.Text("Date", bold = true),
-                CellValue.Text("Title", bold = true),
-                CellValue.Text("Type", bold = true),
-                CellValue.Text("Category", bold = true),
-                CellValue.Text("Status", bold = true),
-                CellValue.Text("Linked Account", bold = true),
-                CellValue.Text("Linked Debt", bold = true),
-                CellValue.Text("Income", bold = true),
-                CellValue.Text("Bill / Debt", bold = true)
+                CellValue.Text(s(context, R.string.export_col_date, "Date"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_title, "Title"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_type, "Type"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_category, "Category"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_status, "Status"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_linked_account, "Linked Account"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_linked_debt, "Linked Debt"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_income, "Income"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_bill_debt, "Bill / Debt"), bold = true)
             )
         )
         for (occ in occurrences) {
             val debtName = occ.item.linkedDebtId?.let { debtMap[it]?.name } ?: ""
             val accountName = occ.item.linkedAccountId?.let { accountMap[it]?.name } ?: ""
             val status = when {
-                occ.isCompleted && occ.item.kind.isIncome -> "Received"
-                occ.isCompleted -> "Paid"
-                else -> "Scheduled"
+                occ.isCompleted && occ.item.kind.isIncome -> labelReceived
+                occ.isCompleted -> labelPaid
+                else -> labelScheduled
             }
+            val kindName = context?.let { occ.item.kind.localizedName(it) } ?: occ.item.kind.displayName
             scheduleRows.add(
                 listOf(
                     CellValue.Text(occ.date.toString()),
                     CellValue.Text(occ.item.title),
-                    CellValue.Text(occ.item.kind.displayName),
+                    CellValue.Text(kindName),
                     CellValue.Text(occ.item.category),
                     CellValue.Text(status),
                     CellValue.Text(accountName),
@@ -129,7 +178,7 @@ object SpreadsheetExporter {
         if (occurrences.isNotEmpty()) {
             scheduleRows.add(
                 listOf(
-                    CellValue.Text("TOTALS", bold = true),
+                    CellValue.Text(labelTotals, bold = true),
                     CellValue.Text(""),
                     CellValue.Text(""),
                     CellValue.Text(""),
@@ -146,25 +195,37 @@ object SpreadsheetExporter {
         val paycheckRows = mutableListOf<List<CellValue>>()
         paycheckRows.add(
             listOf(
-                CellValue.Text("Paycheck Date", bold = true),
-                CellValue.Text("Paycheck", bold = true),
-                CellValue.Text("Entry / Bill / Goal", bold = true),
-                CellValue.Text("Due / Goal Date", bold = true),
-                CellValue.Text("Split", bold = true),
-                CellValue.Text("Action / Save Note", bold = true),
-                CellValue.Text("Amount", bold = true)
+                CellValue.Text(s(context, R.string.export_col_paycheck_date, "Paycheck Date"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_paycheck, "Paycheck"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_entry_bill_goal, "Entry / Bill / Goal"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_due_goal_date, "Due / Goal Date"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_split, "Split"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_action_note, "Action / Save Note"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_amount, "Amount"), bold = true)
             )
         )
         if (paycheckPlan != null) {
             if (paycheckPlan.uncoveredBills.isNotEmpty()) {
+                val checkingName = s(context, R.string.bank_type_checking, "Checking")
                 paycheckRows.add(
                     listOf(
-                        CellValue.Text("Before 1st Check", bold = true),
+                        CellValue.Text(s(context, R.string.export_before_first_check, "Before 1st Check"), bold = true),
                         CellValue.Text(
-                            if (paycheckPlan.checkingCoversUncovered) "Covered by Checking" else "Needs Checking Cushion",
+                            if (paycheckPlan.checkingCoversUncovered) {
+                                s(context, R.string.export_covered_by_checking, "Covered by Checking")
+                            } else {
+                                s(context, R.string.export_needs_checking_cushion, "Needs Checking Cushion")
+                            },
                             bold = true
                         ),
-                        CellValue.Text("Current Checking: ${Formatters.formatCents(paycheckPlan.totalCheckingCents)}"),
+                        CellValue.Text(
+                            s(
+                                context,
+                                R.string.export_current_checking,
+                                "Current Checking: %1\$s",
+                                Formatters.formatCents(paycheckPlan.totalCheckingCents)
+                            )
+                        ),
                         CellValue.Text(""),
                         CellValue.Text(""),
                         CellValue.Text(""),
@@ -175,11 +236,11 @@ object SpreadsheetExporter {
                     paycheckRows.add(
                         listOf(
                             CellValue.Text(""),
-                            CellValue.Text("Checking"),
+                            CellValue.Text(checkingName),
                             CellValue.Text(bill.item.title),
                             CellValue.Text(bill.date.toString()),
-                            CellValue.Text("Full"),
-                            CellValue.Text("Pay from Checking before 1st paycheck"),
+                            CellValue.Text(labelFull),
+                            CellValue.Text(s(context, R.string.export_pay_from_checking, "Pay from Checking before 1st paycheck")),
                             CellValue.Currency(bill.amountCents)
                         )
                     )
@@ -193,7 +254,7 @@ object SpreadsheetExporter {
                     listOf(
                         CellValue.Text(bucket.paycheckOccurrence.date.toString(), bold = true),
                         CellValue.Text(bucket.paycheckOccurrence.item.title, bold = true),
-                        CellValue.Text("GROSS PAYCHECK", bold = true),
+                        CellValue.Text(s(context, R.string.export_gross_paycheck, "GROSS PAYCHECK"), bold = true),
                         CellValue.Text(""),
                         CellValue.Text(""),
                         CellValue.Text(""),
@@ -202,41 +263,48 @@ object SpreadsheetExporter {
                 )
                 val firstAllocRow = paycheckRows.size + 1
                 for (alloc in bucket.billAllocations) {
+                    val note = context?.let { alloc.actionNoteUiText.asString(it) } ?: alloc.actionNote
                     paycheckRows.add(
                         listOf(
                             CellValue.Text(bucket.paycheckOccurrence.date.toString()),
                             CellValue.Text(bucket.paycheckOccurrence.item.title),
                             CellValue.Text(alloc.billOccurrence.item.title),
                             CellValue.Text(alloc.billOccurrence.date.toString()),
-                            CellValue.Text(if (alloc.isSplit) alloc.fractionLabel else "Full"),
-                            CellValue.Text(alloc.actionNote),
+                            CellValue.Text(if (alloc.isSplit) alloc.fractionLabel else labelFull),
+                            CellValue.Text(note),
                             CellValue.Currency(alloc.allocatedAmountCents)
                         )
                     )
                 }
                 for (goalAlloc in bucket.goalAllocations) {
+                    val note = context?.let { goalAlloc.actionNoteUiText.asString(it) } ?: goalAlloc.actionNote
                     paycheckRows.add(
                         listOf(
                             CellValue.Text(bucket.paycheckOccurrence.date.toString()),
                             CellValue.Text(bucket.paycheckOccurrence.item.title),
-                            CellValue.Text("Goal: ${goalAlloc.goal.name}"),
-                            CellValue.Text(java.time.LocalDate.ofEpochDay(goalAlloc.goal.targetDateEpochDay).toString()),
-                            CellValue.Text("Goal"),
-                            CellValue.Text(goalAlloc.actionNote),
+                            CellValue.Text(s(context, R.string.export_goal_prefix, "Goal: %1\$s", goalAlloc.goal.name)),
+                            CellValue.Text(LocalDate.ofEpochDay(goalAlloc.goal.targetDateEpochDay).toString()),
+                            CellValue.Text(labelGoal),
+                            CellValue.Text(note),
                             CellValue.Currency(goalAlloc.suggestedAmountCents)
                         )
                     )
                 }
                 for (debtAlloc in bucket.priorityDebtAllocations) {
-                    val rankTag = if (debtAlloc.priorityRank > 0) "Priority #${debtAlloc.priorityRank}" else "Priority Debt"
+                    val rankTag = if (debtAlloc.priorityRank > 0) {
+                        s(context, R.string.label_priority_rank, "Priority #%1\$d", debtAlloc.priorityRank)
+                    } else {
+                        s(context, R.string.label_priority_debt, "Priority Debt")
+                    }
+                    val note = context?.let { debtAlloc.actionNoteUiText.asString(it) } ?: debtAlloc.actionNote
                     paycheckRows.add(
                         listOf(
                             CellValue.Text(bucket.paycheckOccurrence.date.toString()),
                             CellValue.Text(bucket.paycheckOccurrence.item.title),
-                            CellValue.Text("Priority Debt: ${debtAlloc.debt.name}"),
+                            CellValue.Text(s(context, R.string.export_priority_debt_prefix, "Priority Debt: %1\$s", debtAlloc.debt.name)),
                             CellValue.Text(""),
                             CellValue.Text(rankTag),
-                            CellValue.Text(debtAlloc.actionNote),
+                            CellValue.Text(note),
                             CellValue.Currency(debtAlloc.suggestedAmountCents)
                         )
                     )
@@ -251,10 +319,18 @@ object SpreadsheetExporter {
                     listOf(
                         CellValue.Text(""),
                         CellValue.Text(""),
-                        CellValue.Text("LEFTOVER (BREATHING ROOM)", bold = true),
+                        CellValue.Text(s(context, R.string.export_leftover_breathing, "LEFTOVER (BREATHING ROOM)"), bold = true),
                         CellValue.Text(""),
                         CellValue.Text(""),
-                        CellValue.Text("Save aside bills: ${Formatters.formatCents(bucket.saveAsideBillsCents)} • Cap ${bucket.maxAllocationPercent}%"),
+                        CellValue.Text(
+                            s(
+                                context,
+                                R.string.export_save_aside_summary,
+                                "Save aside bills: %1\$s • Cap %2\$d%%",
+                                Formatters.formatCents(bucket.saveAsideBillsCents),
+                                bucket.maxAllocationPercent
+                            )
+                        ),
                         CellValue.Formula(leftoverFormula, isCurrency = true, bold = true)
                     )
                 )
@@ -266,18 +342,19 @@ object SpreadsheetExporter {
         val accountsGoalsRows = mutableListOf<List<CellValue>>()
         accountsGoalsRows.add(
             listOf(
-                CellValue.Text("Account", bold = true),
-                CellValue.Text("Type", bold = true),
-                CellValue.Text("Current Balance", bold = true),
-                CellValue.Text("Available Balance", bold = true),
-                CellValue.Text("Notes", bold = true)
+                CellValue.Text(s(context, R.string.export_col_account, "Account"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_type, "Type"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_current_balance, "Current Balance"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_available_balance, "Available Balance"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_notes, "Notes"), bold = true)
             )
         )
         for (acc in accounts) {
+            val typeName = context?.let { acc.type.localizedName(it) } ?: acc.type.displayName
             accountsGoalsRows.add(
                 listOf(
                     CellValue.Text(acc.name),
-                    CellValue.Text(acc.type.displayName),
+                    CellValue.Text(typeName),
                     CellValue.Currency(acc.balanceCents),
                     acc.availableBalanceCents?.let { CellValue.Currency(it) } ?: CellValue.Text(""),
                     CellValue.Text(acc.notes)
@@ -288,7 +365,7 @@ object SpreadsheetExporter {
             val lastAccRow = accountsGoalsRows.size
             accountsGoalsRows.add(
                 listOf(
-                    CellValue.Text("TOTAL ASSETS", bold = true),
+                    CellValue.Text(s(context, R.string.export_row_total_assets, "TOTAL ASSETS"), bold = true),
                     CellValue.Text(""),
                     CellValue.Formula("SUM(C2:C$lastAccRow)", isCurrency = true, bold = true),
                     CellValue.Text(""),
@@ -299,14 +376,14 @@ object SpreadsheetExporter {
         accountsGoalsRows.add(emptyList())
         accountsGoalsRows.add(
             listOf(
-                CellValue.Text("Savings Goal", bold = true),
-                CellValue.Text("Target Date", bold = true),
-                CellValue.Text("Target Amount", bold = true),
-                CellValue.Text("Saved", bold = true),
-                CellValue.Text("Remaining", bold = true),
-                CellValue.Text("Checks Left", bold = true),
-                CellValue.Text("Suggested / Check", bold = true),
-                CellValue.Text("Linked Savings Account", bold = true)
+                CellValue.Text(s(context, R.string.export_col_savings_goal, "Savings Goal"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_target_date, "Target Date"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_target_amount, "Target Amount"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_saved, "Saved"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_remaining, "Remaining"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_checks_left, "Checks Left"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_suggested_per_check, "Suggested / Check"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_linked_savings_account, "Linked Savings Account"), bold = true)
             )
         )
         for (gs in goalSummaries) {
@@ -328,31 +405,40 @@ object SpreadsheetExporter {
         val itemRows = mutableListOf<List<CellValue>>()
         itemRows.add(
             listOf(
-                CellValue.Text("Title", bold = true),
-                CellValue.Text("Type", bold = true),
-                CellValue.Text("Amount", bold = true),
-                CellValue.Text("Frequency", bold = true),
-                CellValue.Text("Schedule", bold = true),
-                CellValue.Text("Paycheck Split", bold = true),
-                CellValue.Text("Linked Account", bold = true),
-                CellValue.Text("Linked Debt", bold = true),
-                CellValue.Text("Auto-Adjust Debt", bold = true),
-                CellValue.Text("Active", bold = true)
+                CellValue.Text(s(context, R.string.export_col_title, "Title"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_type, "Type"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_amount, "Amount"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_frequency, "Frequency"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_schedule, "Schedule"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_paycheck_split, "Paycheck Split"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_linked_account, "Linked Account"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_linked_debt, "Linked Debt"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_auto_adjust_debt, "Auto-Adjust Debt"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_active, "Active"), bold = true)
             )
         )
         for (item in items) {
+            val kindName = context?.let { item.kind.localizedName(it) } ?: item.kind.displayName
+            val freqName = context?.let { item.frequency.localizedName(it) } ?: item.frequency.displayName
+            val scheduleDesc = context?.let { Formatters.describeSchedule(item, it) } ?: Formatters.describeSchedule(item)
+            val splitOpt = PaycheckSplitOption.fromSplitCount(item.paycheckSplitCount)
+            val splitLabel = if (item.kind.isExpense) {
+                context?.let { splitOpt.localizedName(it) } ?: splitOpt.label
+            } else {
+                "—"
+            }
             itemRows.add(
                 listOf(
                     CellValue.Text(item.title),
-                    CellValue.Text(item.kind.displayName),
+                    CellValue.Text(kindName),
                     CellValue.Currency(item.amountCents),
-                    CellValue.Text(item.frequency.displayName),
-                    CellValue.Text(Formatters.describeSchedule(item)),
-                    CellValue.Text(if (item.kind.isExpense) PaycheckSplitOption.fromSplitCount(item.paycheckSplitCount).label else "—"),
+                    CellValue.Text(freqName),
+                    CellValue.Text(scheduleDesc),
+                    CellValue.Text(splitLabel),
                     CellValue.Text(item.linkedAccountId?.let { accountMap[it]?.name } ?: ""),
                     CellValue.Text(item.linkedDebtId?.let { debtMap[it]?.name } ?: ""),
-                    CellValue.Text(if (item.autoApplyToDebtOnDue) "Yes" else "No"),
-                    CellValue.Text(if (item.isActive) "Yes" else "No")
+                    CellValue.Text(if (item.autoApplyToDebtOnDue) labelYes else labelNo),
+                    CellValue.Text(if (item.isActive) labelYes else labelNo)
                 )
             )
         }
@@ -361,16 +447,16 @@ object SpreadsheetExporter {
         val debtRows = mutableListOf<List<CellValue>>()
         debtRows.add(
             listOf(
-                CellValue.Text("Debt Name", bold = true),
-                CellValue.Text("Debt Type", bold = true),
-                CellValue.Text("Current Balance", bold = true),
-                CellValue.Text("Original Balance", bold = true),
-                CellValue.Text("APR", bold = true),
-                CellValue.Text("Est. Monthly Interest", bold = true),
-                CellValue.Text("Minimum Payment", bold = true),
-                CellValue.Text("Auto Monthly Interest", bold = true),
-                CellValue.Text("Interest Day", bold = true),
-                CellValue.Text("Linked Recurring Items", bold = true)
+                CellValue.Text(s(context, R.string.export_col_debt_name, "Debt Name"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_debt_type, "Debt Type"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_current_balance, "Current Balance"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_original_balance, "Original Balance"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_apr, "APR"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_est_monthly_interest, "Est. Monthly Interest"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_min_payment, "Minimum Payment"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_auto_monthly_interest, "Auto Monthly Interest"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_interest_day, "Interest Day"), bold = true),
+                CellValue.Text(s(context, R.string.export_col_linked_recurring_items, "Linked Recurring Items"), bold = true)
             )
         )
         for (debt in debts) {
@@ -379,17 +465,20 @@ object SpreadsheetExporter {
                 debt = debt,
                 promos = promosByDebtId[debt.id].orEmpty()
             )
+            val debtTypeName = context?.let { debt.debtType.localizedName(it) } ?: debt.debtType.displayName
+            val interestDay = context?.let { Formatters.ordinalDay(debt.interestDayOfMonth, it) }
+                ?: Formatters.ordinalSuffix(debt.interestDayOfMonth)
             debtRows.add(
                 listOf(
                     CellValue.Text(debt.name),
-                    CellValue.Text(debt.debtType.displayName),
+                    CellValue.Text(debtTypeName),
                     CellValue.Currency(debt.currentBalanceCents),
                     CellValue.Currency(debt.originalBalanceCents),
                     CellValue.Percent(debt.aprBasisPoints),
                     CellValue.Currency(monthlyInterest),
                     CellValue.Currency(debt.minimumPaymentCents),
-                    CellValue.Text(if (debt.autoIncrementMonthlyInterest && !debt.isSimpleFinSynced) "Enabled" else "Off"),
-                    CellValue.Text(Formatters.ordinalSuffix(debt.interestDayOfMonth)),
+                    CellValue.Text(if (debt.autoIncrementMonthlyInterest && !debt.isSimpleFinSynced) labelEnabled else labelOff),
+                    CellValue.Text(interestDay),
                     CellValue.Text(linkedNames)
                 )
             )
@@ -398,7 +487,7 @@ object SpreadsheetExporter {
         if (debts.isNotEmpty()) {
             debtRows.add(
                 listOf(
-                    CellValue.Text("TOTALS", bold = true),
+                    CellValue.Text(labelTotals, bold = true),
                     CellValue.Text(""),
                     CellValue.Formula("SUM(C2:C$lastDebtRow)", isCurrency = true, bold = true),
                     CellValue.Formula("SUM(D2:D$lastDebtRow)", isCurrency = true, bold = true),
@@ -417,15 +506,15 @@ object SpreadsheetExporter {
             debtRows.add(emptyList())
             debtRows.add(
                 listOf(
-                    CellValue.Text("Card / Parent Debt", bold = true),
-                    CellValue.Text("Special Financing Promo", bold = true),
-                    CellValue.Text("Promo Balance", bold = true),
-                    CellValue.Text("Original Promo", bold = true),
-                    CellValue.Text("Promo APR", bold = true),
-                    CellValue.Text("Term (Months)", bold = true),
-                    CellValue.Text("Start Date", bold = true),
-                    CellValue.Text("Promo End Date", bold = true),
-                    CellValue.Text("Required / Mo", bold = true)
+                    CellValue.Text(s(context, R.string.export_col_card_parent_debt, "Card / Parent Debt"), bold = true),
+                    CellValue.Text(s(context, R.string.export_col_special_financing_promo, "Special Financing Promo"), bold = true),
+                    CellValue.Text(s(context, R.string.export_col_promo_balance, "Promo Balance"), bold = true),
+                    CellValue.Text(s(context, R.string.export_col_original_promo, "Original Promo"), bold = true),
+                    CellValue.Text(s(context, R.string.export_col_promo_apr, "Promo APR"), bold = true),
+                    CellValue.Text(s(context, R.string.export_col_term_months, "Term (Months)"), bold = true),
+                    CellValue.Text(s(context, R.string.export_col_start_date, "Start Date"), bold = true),
+                    CellValue.Text(s(context, R.string.export_col_promo_end_date, "Promo End Date"), bold = true),
+                    CellValue.Text(s(context, R.string.export_col_required_mo, "Required / Mo"), bold = true)
                 )
             )
             for (promo in activePromos) {
@@ -447,13 +536,14 @@ object SpreadsheetExporter {
             }
         }
 
+        val usedSheetNames = mutableSetOf<String>()
         val sheets = listOf(
-            SheetSpec("Summary", summaryRows),
-            SheetSpec("Monthly Schedule", scheduleRows),
-            SheetSpec("Paycheck Plan", paycheckRows),
-            SheetSpec("Accounts & Goals", accountsGoalsRows),
-            SheetSpec("Budget Rules", itemRows),
-            SheetSpec("Debts & APR", debtRows)
+            SheetSpec(sanitizeSheetName(s(context, R.string.export_sheet_summary, "Summary"), usedSheetNames), summaryRows),
+            SheetSpec(sanitizeSheetName(s(context, R.string.export_sheet_schedule, "Monthly Schedule"), usedSheetNames), scheduleRows),
+            SheetSpec(sanitizeSheetName(s(context, R.string.export_sheet_paycheck_plan, "Paycheck Plan"), usedSheetNames), paycheckRows),
+            SheetSpec(sanitizeSheetName(s(context, R.string.export_sheet_accounts_goals, "Accounts & Goals"), usedSheetNames), accountsGoalsRows),
+            SheetSpec(sanitizeSheetName(s(context, R.string.export_sheet_budget_rules, "Budget Rules"), usedSheetNames), itemRows),
+            SheetSpec(sanitizeSheetName(s(context, R.string.export_sheet_debts_apr, "Debts & APR"), usedSheetNames), debtRows)
         )
         return buildXlsxBytes(sheets)
     }
@@ -465,23 +555,49 @@ object SpreadsheetExporter {
         accounts: List<BankAccountEntity> = emptyList(),
         paycheckPlan: MonthlyPaycheckPlan? = null,
         debtPromos: List<DebtPromoEntity> = emptyList(),
-        items: List<BudgetItemEntity> = emptyList()
+        items: List<BudgetItemEntity> = emptyList(),
+        context: Context? = null
     ): ByteArray {
         val debtMap = debts.associateBy { it.id }
         val accountMap = accounts.associateBy { it.id }
         val sb = StringBuilder()
-        sb.appendLine("1337 Budgeting - ${Formatters.formatYearMonth(yearMonth)}")
-        sb.appendLine("Date,Title,Type,Category,Status,Linked Account,Linked Debt,Amount")
+
+        val labelFull = s(context, R.string.label_full, "Full")
+        val labelGoal = s(context, R.string.label_goal, "Goal")
+        val labelYes = s(context, R.string.label_yes, "Yes")
+        val labelNo = s(context, R.string.label_no, "No")
+        val labelReceived = s(context, R.string.label_received, "Received")
+        val labelPaid = s(context, R.string.label_paid, "Paid")
+        val labelScheduled = s(context, R.string.label_scheduled, "Scheduled")
+
+        sb.appendLine(s(context, R.string.export_csv_title, "1337 Budgeting - %1\$s", Formatters.formatYearMonth(yearMonth)))
+        sb.appendLine(
+            listOf(
+                s(context, R.string.export_col_date, "Date"),
+                s(context, R.string.export_col_title, "Title"),
+                s(context, R.string.export_col_type, "Type"),
+                s(context, R.string.export_col_category, "Category"),
+                s(context, R.string.export_col_status, "Status"),
+                s(context, R.string.export_col_linked_account, "Linked Account"),
+                s(context, R.string.export_col_linked_debt, "Linked Debt"),
+                s(context, R.string.export_col_amount, "Amount")
+            ).joinToString(",") { csvEscape(it) }
+        )
         for (occ in occurrences) {
             val signed = if (occ.item.kind.isIncome) occ.amountCents else -occ.amountCents
-            val status = if (occ.isCompleted) (if (occ.item.kind.isIncome) "Received" else "Paid") else "Scheduled"
+            val status = if (occ.isCompleted) {
+                if (occ.item.kind.isIncome) labelReceived else labelPaid
+            } else {
+                labelScheduled
+            }
             val debtName = occ.item.linkedDebtId?.let { debtMap[it]?.name } ?: ""
             val accountName = occ.item.linkedAccountId?.let { accountMap[it]?.name } ?: ""
+            val kindName = context?.let { occ.item.kind.localizedName(it) } ?: occ.item.kind.displayName
             sb.appendLine(
                 listOf(
                     occ.date.toString(),
                     occ.item.title,
-                    occ.item.kind.displayName,
+                    kindName,
                     occ.item.category,
                     status,
                     accountName,
@@ -492,13 +608,22 @@ object SpreadsheetExporter {
         }
         if (accounts.isNotEmpty()) {
             sb.appendLine()
-            sb.appendLine("Accounts")
-            sb.appendLine("Account,Type,Current Balance,Available Balance,Notes")
+            sb.appendLine(s(context, R.string.export_section_accounts, "Accounts"))
+            sb.appendLine(
+                listOf(
+                    s(context, R.string.export_col_account, "Account"),
+                    s(context, R.string.export_col_type, "Type"),
+                    s(context, R.string.export_col_current_balance, "Current Balance"),
+                    s(context, R.string.export_col_available_balance, "Available Balance"),
+                    s(context, R.string.export_col_notes, "Notes")
+                ).joinToString(",") { csvEscape(it) }
+            )
             for (acc in accounts) {
+                val typeName = context?.let { acc.type.localizedName(it) } ?: acc.type.displayName
                 sb.appendLine(
                     listOf(
                         acc.name,
-                        acc.type.displayName,
+                        typeName,
                         String.format(Locale.US, "%.2f", acc.balanceCents / 100.0),
                         acc.availableBalanceCents?.let { String.format(Locale.US, "%.2f", it / 100.0) } ?: "",
                         acc.notes
@@ -508,45 +633,62 @@ object SpreadsheetExporter {
         }
         if (paycheckPlan != null && paycheckPlan.buckets.isNotEmpty()) {
             sb.appendLine()
-            sb.appendLine("Paycheck Plan")
-            sb.appendLine("Paycheck Date,Paycheck,Bill / Goal,Due Date,Split,Action Note,Amount")
+            sb.appendLine(s(context, R.string.export_section_paycheck_plan, "Paycheck Plan"))
+            sb.appendLine(
+                listOf(
+                    s(context, R.string.export_col_paycheck_date, "Paycheck Date"),
+                    s(context, R.string.export_col_paycheck, "Paycheck"),
+                    s(context, R.string.export_col_entry_bill_goal_csv, "Bill / Goal"),
+                    s(context, R.string.export_col_due_date, "Due Date"),
+                    s(context, R.string.export_col_split, "Split"),
+                    s(context, R.string.export_col_action_note_short, "Action Note"),
+                    s(context, R.string.export_col_amount, "Amount")
+                ).joinToString(",") { csvEscape(it) }
+            )
             for (bucket in paycheckPlan.buckets) {
                 for (alloc in bucket.billAllocations) {
+                    val note = context?.let { alloc.actionNoteUiText.asString(it) } ?: alloc.actionNote
                     sb.appendLine(
                         listOf(
                             bucket.paycheckOccurrence.date.toString(),
                             bucket.paycheckOccurrence.item.title,
                             alloc.billOccurrence.item.title,
                             alloc.billOccurrence.date.toString(),
-                            if (alloc.isSplit) alloc.fractionLabel else "Full",
-                            alloc.actionNote,
+                            if (alloc.isSplit) alloc.fractionLabel else labelFull,
+                            note,
                             String.format(Locale.US, "%.2f", alloc.allocatedAmountCents / 100.0)
                         ).joinToString(",") { csvEscape(it) }
                     )
                 }
                 for (g in bucket.goalAllocations) {
+                    val note = context?.let { g.actionNoteUiText.asString(it) } ?: g.actionNote
                     sb.appendLine(
                         listOf(
                             bucket.paycheckOccurrence.date.toString(),
                             bucket.paycheckOccurrence.item.title,
-                            "Goal: ${g.goal.name}",
-                            java.time.LocalDate.ofEpochDay(g.goal.targetDateEpochDay).toString(),
-                            "Goal",
-                            g.actionNote,
+                            s(context, R.string.export_goal_prefix, "Goal: %1\$s", g.goal.name),
+                            LocalDate.ofEpochDay(g.goal.targetDateEpochDay).toString(),
+                            labelGoal,
+                            note,
                             String.format(Locale.US, "%.2f", g.suggestedAmountCents / 100.0)
                         ).joinToString(",") { csvEscape(it) }
                     )
                 }
                 for (d in bucket.priorityDebtAllocations) {
-                    val rankTag = if (d.priorityRank > 0) "Priority #${d.priorityRank}" else "Priority Debt"
+                    val rankTag = if (d.priorityRank > 0) {
+                        s(context, R.string.label_priority_rank, "Priority #%1\$d", d.priorityRank)
+                    } else {
+                        s(context, R.string.label_priority_debt, "Priority Debt")
+                    }
+                    val note = context?.let { d.actionNoteUiText.asString(it) } ?: d.actionNote
                     sb.appendLine(
                         listOf(
                             bucket.paycheckOccurrence.date.toString(),
                             bucket.paycheckOccurrence.item.title,
-                            "Priority Debt: ${d.debt.name}",
+                            s(context, R.string.export_priority_debt_prefix, "Priority Debt: %1\$s", d.debt.name),
                             "",
                             rankTag,
-                            d.actionNote,
+                            note,
                             String.format(Locale.US, "%.2f", d.suggestedAmountCents / 100.0)
                         ).joinToString(",") { csvEscape(it) }
                     )
@@ -555,8 +697,18 @@ object SpreadsheetExporter {
         }
         if (paycheckPlan != null && paycheckPlan.goalSummaries.isNotEmpty()) {
             sb.appendLine()
-            sb.appendLine("Savings Goals")
-            sb.appendLine("Goal,Target Date,Target,Saved,Remaining,Checks Left,Suggested Per Check")
+            sb.appendLine(s(context, R.string.export_section_savings_goals, "Savings Goals"))
+            sb.appendLine(
+                listOf(
+                    labelGoal,
+                    s(context, R.string.export_col_target_date, "Target Date"),
+                    s(context, R.string.export_col_target, "Target"),
+                    s(context, R.string.export_col_saved, "Saved"),
+                    s(context, R.string.export_col_remaining, "Remaining"),
+                    s(context, R.string.export_col_checks_left, "Checks Left"),
+                    s(context, R.string.export_col_suggested_per_check, "Suggested Per Check")
+                ).joinToString(",") { csvEscape(it) }
+            )
             for (gs in paycheckPlan.goalSummaries) {
                 sb.appendLine(
                     listOf(
@@ -574,19 +726,30 @@ object SpreadsheetExporter {
         if (debts.isNotEmpty()) {
             val promosByDebtId = debtPromos.groupBy { it.debtId }
             sb.appendLine()
-            sb.appendLine("Debts & APR")
-            sb.appendLine("Name,Debt Type,Current Balance,Original Balance,APR %,Est Monthly Interest,Auto Interest")
+            sb.appendLine(s(context, R.string.export_section_debts_apr, "Debts & APR"))
+            sb.appendLine(
+                listOf(
+                    s(context, R.string.export_col_debt_name, "Name"),
+                    s(context, R.string.export_col_debt_type, "Debt Type"),
+                    s(context, R.string.export_col_current_balance, "Current Balance"),
+                    s(context, R.string.export_col_original_balance, "Original Balance"),
+                    s(context, R.string.export_col_apr_percent, "APR %"),
+                    s(context, R.string.export_col_est_monthly_interest_csv, "Est Monthly Interest"),
+                    s(context, R.string.export_col_auto_interest_csv, "Auto Interest")
+                ).joinToString(",") { csvEscape(it) }
+            )
             for (debt in debts) {
                 val estInterest = DebtInterestEngine.calculateDebtMonthlyInterestCents(debt, promosByDebtId[debt.id].orEmpty())
+                val debtTypeName = context?.let { debt.debtType.localizedName(it) } ?: debt.debtType.displayName
                 sb.appendLine(
                     listOf(
                         debt.name,
-                        debt.debtType.displayName,
+                        debtTypeName,
                         String.format(Locale.US, "%.2f", debt.currentBalanceCents / 100.0),
                         String.format(Locale.US, "%.2f", debt.originalBalanceCents / 100.0),
                         String.format(Locale.US, "%.2f", debt.aprBasisPoints / 100.0),
                         String.format(Locale.US, "%.2f", estInterest / 100.0),
-                        if (debt.autoIncrementMonthlyInterest && !debt.isSimpleFinSynced) "Yes" else "No"
+                        if (debt.autoIncrementMonthlyInterest && !debt.isSimpleFinSynced) labelYes else labelNo
                     ).joinToString(",") { csvEscape(it) }
                 )
             }
@@ -594,8 +757,18 @@ object SpreadsheetExporter {
         val activePromos = debtPromos.filter { it.currentBalanceCents > 0L }
         if (activePromos.isNotEmpty()) {
             sb.appendLine()
-            sb.appendLine("Special Financing (0% Promos)")
-            sb.appendLine("Card,Promo Name,Promo Balance,Term Months,Promo End Date,Required Monthly,Scheduled Monthly")
+            sb.appendLine(s(context, R.string.export_section_special_financing_csv, "Special Financing (0% Promos)"))
+            sb.appendLine(
+                listOf(
+                    s(context, R.string.export_col_card, "Card"),
+                    s(context, R.string.export_col_promo_name, "Promo Name"),
+                    s(context, R.string.export_col_promo_balance, "Promo Balance"),
+                    s(context, R.string.export_col_term_months_csv, "Term Months"),
+                    s(context, R.string.export_col_promo_end_date, "Promo End Date"),
+                    s(context, R.string.export_col_required_monthly_csv, "Required Monthly"),
+                    s(context, R.string.export_col_scheduled_mo, "Scheduled Monthly")
+                ).joinToString(",") { csvEscape(it) }
+            )
             for (promo in activePromos) {
                 val parent = debtMap[promo.debtId] ?: continue
                 val summary = DebtInterestEngine.computePromoSummary(promo, parent, items)

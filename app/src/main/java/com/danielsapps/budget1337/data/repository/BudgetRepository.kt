@@ -1,6 +1,10 @@
 package com.danielsapps.budget1337.data.repository
 
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.room.withTransaction
+import com.danielsapps.budget1337.R
 import com.danielsapps.budget1337.data.local.AccountTransactionEntity
 import com.danielsapps.budget1337.data.local.BankAccountEntity
 import com.danielsapps.budget1337.data.local.BudgetDatabase
@@ -36,13 +40,20 @@ import java.time.ZoneId
 import java.util.Locale
 import kotlin.math.max
 
-enum class AccountItemFilterMode(val sqlKey: String, val label: String) {
-    ALL("ALL", "All"),
-    UNMATCHED("UNMATCHED", "Unmatched"),
-    MATCHED("MATCHED", "Matched"),
-    INCOME("INCOME", "Deposits (+)"),
-    EXPENSE("EXPENSE", "Charges (-)"),
-    PENDING("PENDING", "Pending")
+enum class AccountItemFilterMode(
+    val sqlKey: String,
+    val label: String,
+    @param:StringRes val labelRes: Int
+) {
+    ALL("ALL", "All", R.string.filter_all),
+    UNMATCHED("UNMATCHED", "Unmatched", R.string.filter_unmatched),
+    MATCHED("MATCHED", "Matched", R.string.filter_matched),
+    INCOME("INCOME", "Deposits (+)", R.string.filter_deposits),
+    EXPENSE("EXPENSE", "Charges (-)", R.string.filter_charges),
+    PENDING("PENDING", "Pending", R.string.filter_pending);
+
+    @Composable
+    fun localizedName(): String = stringResource(labelRes)
 }
 
 data class AutomationSummary(

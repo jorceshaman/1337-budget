@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
+import com.danielsapps.budget1337.R
 import java.io.File
 
 object ExportFileHelper {
@@ -42,7 +43,7 @@ object ExportFileHelper {
             context.startActivity(sheetsIntent)
             return
         }
-        shareFile(context, uri, mimeType, "Open or Share with Google Sheets")
+        shareFile(context, uri, mimeType, context.getString(R.string.chooser_open_share_sheets))
     }
 
     fun openOrSharePdf(context: Context, uri: Uri) {
@@ -50,11 +51,11 @@ object ExportFileHelper {
             setDataAndType(uri, MIME_PDF)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        val chooser = Intent.createChooser(viewIntent, "Open PDF Report")
+        val chooser = Intent.createChooser(viewIntent, context.getString(R.string.chooser_open_pdf))
         if (viewIntent.resolveActivity(context.packageManager) != null) {
             context.startActivity(chooser)
         } else {
-            shareFile(context, uri, MIME_PDF, "Share PDF Report")
+            shareFile(context, uri, MIME_PDF, context.getString(R.string.chooser_share_pdf))
         }
     }
 

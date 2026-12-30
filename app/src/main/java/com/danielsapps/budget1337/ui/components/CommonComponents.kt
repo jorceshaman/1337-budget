@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -92,7 +93,7 @@ fun AppBrandIcon(
         )
         Image(
             painter = painterResource(R.drawable.ic_launcher_foreground),
-            contentDescription = "1337 Budgeting icon",
+            contentDescription = stringResource(R.string.cd_brand_icon),
             contentScale = ContentScale.FillBounds,
             modifier = Modifier.requiredSize(size * 1.5f)
         )
@@ -229,7 +230,7 @@ fun ThemeCycleIconButton(
     IconButton(onClick = onCycleThemeMode, modifier = modifier) {
         Icon(
             imageVector = icon,
-            contentDescription = "Theme: ${themeMode.label}"
+            contentDescription = stringResource(R.string.cd_theme_value, themeMode.localizedName())
         )
     }
 }
@@ -255,7 +256,7 @@ fun SimpleFinSyncIconButton(
             } else {
                 Icon(
                     imageVector = AppIcons.Sync,
-                    contentDescription = "Sync SimpleFIN"
+                    contentDescription = stringResource(R.string.cd_sync_simplefin)
                 )
             }
         }
@@ -276,7 +277,7 @@ fun SimpleFinSyncIconButton(
             } else {
                 Icon(
                     imageVector = AppIcons.Sync,
-                    contentDescription = "SimpleFIN sync options"
+                    contentDescription = stringResource(R.string.cd_simplefin_sync_options)
                 )
             }
         }
@@ -285,7 +286,7 @@ fun SimpleFinSyncIconButton(
             onDismissRequest = { menuExpanded = false }
         ) {
             DropdownMenuItem(
-                text = { Text("Sync Chosen Accounts") },
+                text = { Text(stringResource(R.string.simplefin_menu_sync_chosen)) },
                 leadingIcon = {
                     Icon(
                         imageVector = AppIcons.Sync,
@@ -299,7 +300,7 @@ fun SimpleFinSyncIconButton(
                 }
             )
             DropdownMenuItem(
-                text = { Text("Check for New Accounts") },
+                text = { Text(stringResource(R.string.simplefin_menu_check_new)) },
                 leadingIcon = {
                     Icon(
                         imageVector = AppIcons.Add,
@@ -330,7 +331,7 @@ fun MonthSelectorBar(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         IconButton(onClick = onPrevious) {
-            Icon(AppIcons.KeyboardArrowLeft, contentDescription = "Previous month")
+            Icon(AppIcons.KeyboardArrowLeft, contentDescription = stringResource(R.string.cd_previous_month))
         }
         Row(
             modifier = Modifier.weight(1f),
@@ -346,7 +347,7 @@ fun MonthSelectorBar(
             if (onToday != null && yearMonth != YearMonth.now()) {
                 TextButton(onClick = onToday) {
                     Text(
-                        text = "Today",
+                        text = stringResource(R.string.action_today),
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
                         softWrap = false
@@ -355,7 +356,7 @@ fun MonthSelectorBar(
             }
         }
         IconButton(onClick = onNext) {
-            Icon(AppIcons.KeyboardArrowRight, contentDescription = "Next month")
+            Icon(AppIcons.KeyboardArrowRight, contentDescription = stringResource(R.string.cd_next_month))
         }
     }
 }
@@ -519,12 +520,12 @@ fun AprInterestEstimateCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            val aprDesc = "${Formatters.formatApr(estimate.aprBasisPoints)} ${estimate.interestAccrualMethod.shortLabel}"
+            val aprDesc = "${Formatters.formatApr(estimate.aprBasisPoints)} ${estimate.interestAccrualMethod.localizedName()}"
             Text(
                 text = if (debtName != null) {
-                    "Interest & Payoff Preview • $debtName ($aprDesc)"
+                    stringResource(R.string.apr_preview_title_with_debt, debtName, aprDesc)
                 } else {
-                    "Interest & Payoff Preview ($aprDesc)"
+                    stringResource(R.string.apr_preview_title, aprDesc)
                 },
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
@@ -533,23 +534,23 @@ fun AprInterestEstimateCard(
             )
 
             KeyValueSingleLineRow(
-                label = "Interest this month",
+                label = stringResource(R.string.apr_interest_this_month),
                 value = Formatters.formatCents(estimate.currentMonthlyInterestCents),
                 valueColor = finance.expense
             )
             KeyValueSingleLineRow(
-                label = "Goes toward balance",
+                label = stringResource(R.string.apr_goes_toward_balance),
                 value = Formatters.formatSignedCents(estimate.principalReductionFirstMonthCents),
                 valueColor = if (estimate.principalReductionFirstMonthCents > 0) finance.income else finance.expense
             )
             KeyValueSingleLineRow(
-                label = "Next month's interest",
+                label = stringResource(R.string.apr_next_month_interest),
                 value = Formatters.formatCents(estimate.nextMonthEstimatedInterestCents)
             )
 
             if (!estimate.coversMonthlyInterest) {
                 Text(
-                    text = "Heads up: this payment doesn't cover monthly interest, so the balance will grow.",
+                    text = stringResource(R.string.apr_doesnt_cover_warning),
                     style = MaterialTheme.typography.labelSmall,
                     color = finance.expense,
                     fontWeight = FontWeight.SemiBold
@@ -558,17 +559,17 @@ fun AprInterestEstimateCard(
                 val years = estimate.monthsToPayoff / 12
                 val remMonths = estimate.monthsToPayoff % 12
                 val timeStr = when {
-                    years > 0 && remMonths > 0 -> "${years}y ${remMonths}m (${estimate.monthsToPayoff} mo)"
-                    years > 0 -> "${years}y (${estimate.monthsToPayoff} mo)"
-                    else -> "${estimate.monthsToPayoff} mo"
+                    years > 0 && remMonths > 0 -> stringResource(R.string.label_duration_ym, years, remMonths, estimate.monthsToPayoff)
+                    years > 0 -> stringResource(R.string.label_duration_y, years, estimate.monthsToPayoff)
+                    else -> stringResource(R.string.label_duration_m, estimate.monthsToPayoff)
                 }
                 KeyValueSingleLineRow(
-                    label = "Est. time to pay off",
+                    label = stringResource(R.string.apr_est_time_to_payoff),
                     value = timeStr,
                     valueWeight = FontWeight.Bold
                 )
                 KeyValueSingleLineRow(
-                    label = "Est. total interest",
+                    label = stringResource(R.string.apr_est_total_interest),
                     value = Formatters.formatCents(estimate.totalInterestPaidCents),
                     valueColor = finance.expense,
                     valueWeight = FontWeight.Bold
@@ -578,11 +579,11 @@ fun AprInterestEstimateCard(
                 val monthsSaved = estimate.monthsSavedVsBaseline
                 if (saved != null && saved != 0L) {
                     val deltaText = if (saved > 0) {
-                        "Saves ${Formatters.formatCents(saved)} in interest" +
-                            if (monthsSaved != null && monthsSaved > 0) " ($monthsSaved mo faster)" else ""
+                        stringResource(R.string.apr_saves_interest, Formatters.formatCents(saved)) +
+                            if (monthsSaved != null && monthsSaved > 0) stringResource(R.string.apr_saves_months_suffix, monthsSaved) else ""
                     } else {
-                        "Costs ${Formatters.formatCents(-saved)} more interest" +
-                            if (monthsSaved != null && monthsSaved < 0) " (${-monthsSaved} mo slower)" else ""
+                        stringResource(R.string.apr_costs_more_interest, Formatters.formatCents(-saved)) +
+                            if (monthsSaved != null && monthsSaved < 0) stringResource(R.string.apr_costs_months_suffix, -monthsSaved) else ""
                     }
                     AutoSizeSingleLineText(
                         text = deltaText,

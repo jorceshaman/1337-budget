@@ -26,6 +26,7 @@ import com.danielsapps.budget1337.domain.Formatters
 import com.danielsapps.budget1337.domain.RecurrenceCalculator
 import com.danielsapps.budget1337.sync.SimpleFinClient
 import com.danielsapps.budget1337.sync.SimpleFinCredentialStore
+import com.danielsapps.budget1337.ui.i18n.AppLocaleManager
 import com.danielsapps.budget1337.ui.theme.AppPreferences
 import java.time.Instant
 import java.time.LocalDate
@@ -73,7 +74,7 @@ class BudgetAutomationWorker(
             }
 
             // Optional local due-bill & 0% promo notifications
-            sendLocalRemindersIfEnabled(applicationContext, db)
+            sendLocalRemindersIfEnabled(AppLocaleManager.wrapContext(applicationContext), db)
 
             Result.success()
         } catch (_: Exception) {
@@ -136,12 +137,17 @@ class BudgetAutomationWorker(
             if (upcoming.isNotEmpty()) {
                 val totalDue = upcoming.sumOf { it.amountCents }
                 val title = if (upcoming.size == 1) {
-                    "Bill Due Soon: ${upcoming.first().item.title}"
+                    context.getString(R.string.notif_bill_due_single, upcoming.first().item.title)
                 } else {
-                    "${upcoming.size} Bills Due Soon (${Formatters.formatCents(totalDue)})"
+                    context.getString(R.string.notif_bill_due_multi, upcoming.size, Formatters.formatCents(totalDue))
                 }
                 val body = upcoming.take(3).joinToString(" • ") { occ ->
-                    "${occ.item.title} (${Formatters.formatCents(occ.amountCents)} on ${Formatters.formatDate(occ.date)})"
+                    context.getString(
+                        R.string.notif_bill_due_item,
+                        occ.item.title,
+                        Formatters.formatCents(occ.amountCents),
+                        Formatters.formatDate(occ.date)
+                    )
                 }
                 val notif = NotificationCompat.Builder(context, CHANNEL_ID_REMINDERS)
                     .setSmallIcon(R.mipmap.ic_launcher)
@@ -177,12 +183,17 @@ class BudgetAutomationWorker(
             if (alertPromos.isNotEmpty()) {
                 val first = alertPromos.first()
                 val title = if (alertPromos.size == 1) {
-                    "0% Promo Attention: ${first.second.promo.name}"
+                    context.getString(R.string.notif_promo_due_single, first.second.promo.name)
                 } else {
-                    "${alertPromos.size} 0% Promos Need Attention"
+                    context.getString(R.string.notif_promo_due_multi, alertPromos.size)
                 }
                 val body = alertPromos.take(3).joinToString(" • ") { (debtName, summary) ->
-                    "$debtName — ${summary.promo.name}: ${Formatters.formatCents(summary.requiredMonthlyPaymentCents)}/mo needed"
+                    context.getString(
+                        R.string.notif_promo_due_item,
+                        debtName,
+                        summary.promo.name,
+                        Formatters.formatCents(summary.requiredMonthlyPaymentCents)
+                    )
                 }
                 val notif = NotificationCompat.Builder(context, CHANNEL_ID_REMINDERS)
                     .setSmallIcon(R.mipmap.ic_launcher)
@@ -207,13 +218,14 @@ class BudgetAutomationWorker(
         private const val NOTIF_ID_PROMOS = 13372
 
         fun ensureNotificationChannel(context: Context) {
-            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+            val localizedContext = AppLocaleManager.wrapContext(context)
+            val manager = localizedContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
             val channel = NotificationChannel(
                 CHANNEL_ID_REMINDERS,
-                "Bill & 0% Promo Reminders",
+                localizedContext.getString(R.string.notif_channel_reminders_name),
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Local reminders for upcoming unpaid bills and expiring 0% financing promos."
+                description = localizedContext.getString(R.string.notif_channel_reminders_desc)
             }
             manager.createNotificationChannel(channel)
         }

@@ -1,9 +1,1303 @@
 <resources>
-    <string name="app_name">1337 Budgeting</string>
+    <!-- Core / Branding / Non-translatable -->
+    <string name="app_name" translatable="false">1337 Budgeting</string>
+    <string name="brand_monogram_1337" translatable="false">1337</string>
+    <string name="brand_simplefin" translatable="false">SimpleFIN</string>
+    <string name="symbol_em_dash" translatable="false">—</string>
+    <string name="symbol_plus_minus" translatable="false">+ / -</string>
+    <string name="about_github_url" translatable="false">https://github.com/jorceshaman/1337-budget</string>
+    <string name="placeholder_simplefin_token" translatable="false">aHR0cHM6Ly9iZXRhLWJyaWRnZS5zaW1wbGVmaW4ub3Jn...</string>
+    <string name="placeholder_iso_date" translatable="false">YYYY-MM-DD</string>
+
+    <!-- About & License -->
     <string name="about_section_title">About &amp; License</string>
-    <string name="about_app_version">1337 Budget v%1$s</string>
+    <string name="about_app_version" translatable="false">1337 Budget v%1$s</string>
     <string name="about_copyright_license">Copyright © 2026 jorceshaman. Licensed under GNU GPLv3 (GPL-3.0).</string>
     <string name="about_source_code_link">Source Code &amp; Releases (GitHub)</string>
-    <string name="about_github_url">https://github.com/jorceshaman/1337-budget</string>
     <string name="about_open_link_error">Unable to open link</string>
+
+    <!-- Generic Actions & Labels -->
+    <string name="action_save">Save</string>
+    <string name="action_save_changes">Save Changes</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_close">Close</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_done">Done</string>
+    <string name="action_apply">Apply</string>
+    <string name="action_update">Update</string>
+    <string name="action_restore">Restore</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_reset">Reset</string>
+    <string name="action_none">None</string>
+    <string name="action_today">Today</string>
+    <string name="action_show_all">Show All</string>
+    <string name="action_connect">Connect</string>
+    <string name="action_disconnect">Disconnect</string>
+    <string name="action_fetch">Fetch</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="action_transfer">Transfer</string>
+    <string name="action_unlock">Unlock</string>
+    <string name="action_pause">Pause</string>
+    <string name="action_resume">Resume</string>
+    <string name="action_clean_up">Clean Up</string>
+    <string name="action_select_all">Select All</string>
+    <string name="action_clear_all">Clear All</string>
+    <string name="action_load_more_items">Load more items</string>
+    <string name="action_convert_and_save">Convert &amp; Save</string>
+    <string name="action_move_and_save">Move &amp; Save</string>
+    <string name="label_optional">Optional</string>
+    <string name="label_yes">Yes</string>
+    <string name="label_no">No</string>
+    <string name="label_enabled">Enabled</string>
+    <string name="label_off">Off</string>
+    <string name="label_on_day">On (%1$s)</string>
+    <string name="label_pending">Pending</string>
+    <string name="label_paid">Paid</string>
+    <string name="label_received">Received</string>
+    <string name="label_scheduled">Scheduled</string>
+    <string name="label_skipped">Skipped</string>
+    <string name="label_manual">Manual</string>
+    <string name="label_default">Default</string>
+    <string name="label_saved">Saved</string>
+    <string name="label_to_save">To Save</string>
+    <string name="label_pay_extra">Pay Extra</string>
+    <string name="label_bill_paid">Bill Paid</string>
+    <string name="label_past_due">Past Due</string>
+    <string name="label_delayed">Delayed</string>
+    <string name="label_moved">Moved</string>
+    <string name="label_full">Full</string>
+    <string name="label_goal">Goal</string>
+    <string name="label_save_short">Save</string>
+    <string name="label_save_aside">Save Aside</string>
+    <string name="label_priority">Priority</string>
+    <string name="label_priority_debt">Priority Debt</string>
+    <string name="label_priority_rank">Priority #%1$d</string>
+    <string name="label_prioritize">Prioritize</string>
+    <string name="label_extra_payoff">Extra Payoff</string>
+    <string name="label_connected">Connected</string>
+    <string name="label_paused">Paused</string>
+    <string name="label_notes_optional">Notes (Optional)</string>
+    <string name="label_note_optional">Note (Optional)</string>
+    <string name="label_apr_value">APR %1$s</string>
+    <string name="label_apr_percent" formatted="false">APR (%)</string>
+    <string name="label_name_required">Name *</string>
+    <string name="label_amount_required">Amount ($) *</string>
+    <string name="label_amount_dollars">Amount ($)</string>
+    <string name="label_balance_required">Balance ($) *</string>
+    <string name="label_balance_dollars">Balance ($)</string>
+    <string name="label_current_balance_required">Current Balance ($) *</string>
+    <string name="label_category">Category</string>
+    <string name="label_type">Type</string>
+    <string name="label_date_value">Date: %1$s</string>
+    <string name="label_first_due_date_value">First Due Date: %1$s</string>
+    <string name="label_target_date_value">Target Date: %1$s</string>
+    <string name="label_day_number">Day %1$d</string>
+    <string name="label_more_count">+%1$d more</string>
+    <string name="label_avail_value">Avail. %1$s</string>
+    <string name="label_avail_credit_value">Avail. Credit %1$s</string>
+    <string name="label_bal_value">Bal: %1$s</string>
+    <string name="label_total_value">Total: %1$s</string>
+    <string name="label_items_count">Items (%1$d)</string>
+    <string name="label_items">Items</string>
+    <string name="label_holdings_count">Holdings (%1$d)</string>
+    <string name="label_payment_fraction">Payment %1$s</string>
+    <string name="label_pay_fraction">Pay %1$s</string>
+    <string name="label_month_short_number">Mo %1$d</string>
+    <string name="label_years_over_50">50+ yrs</string>
+    <string name="label_of_amount">of %1$s</string>
+    <string name="label_amount_to_go">%1$s to go</string>
+    <string name="label_percent_done" formatted="false">100% Done</string>
+    <string name="label_percent_to_go">%1$d%% • %2$s to go</string>
+    <string name="label_zero_dollars" translatable="false">$0.00</string>
+    <string name="label_duration_ym">%1$dy %2$dm (%3$d mo)</string>
+    <string name="label_duration_y">%1$dy (%2$d mo)</string>
+    <string name="label_duration_m">%1$d mo</string>
+    <string name="label_percent_chip" translatable="false">%1$d%%</string>
+    <string name="label_multiplier_chip" translatable="false">%1$d× %2$s</string>
+    <string name="label_split_fraction">Split 1/%1$d</string>
+    <string name="label_in_month_day">%1$s %2$d</string>
+    <string name="ordinal_day_format">%1$d</string>
+    <string name="label_and_joiner"> &amp; </string>
+
+    <!-- Plurals (_one / _other) -->
+    <string name="count_item_one">%1$d item</string>
+    <string name="count_item_other">%1$d items</string>
+    <string name="count_bill_one">%1$d bill</string>
+    <string name="count_bill_other">%1$d bills</string>
+    <string name="count_source_one">%1$d source</string>
+    <string name="count_source_other">%1$d sources</string>
+    <string name="count_account_one">%1$d account</string>
+    <string name="count_account_other">%1$d accounts</string>
+    <string name="count_goal_one">%1$d goal</string>
+    <string name="count_goal_other">%1$d goals</string>
+    <string name="count_savings_goal_one">%1$d savings goal</string>
+    <string name="count_savings_goal_other">%1$d savings goals</string>
+    <string name="count_bill_paycheck_one">%1$d bill &amp; paycheck</string>
+    <string name="count_bill_paycheck_other">%1$d bills &amp; paychecks</string>
+    <string name="count_bill_or_income_one">%1$d bill or income</string>
+    <string name="count_bill_or_income_other">%1$d bills or income</string>
+    <string name="count_bill_or_paycheck_one">%1$d bill or paycheck</string>
+    <string name="count_bill_or_paycheck_other">%1$d bills or paychecks</string>
+    <string name="count_card_loan_one">%1$d card &amp; loan</string>
+    <string name="count_card_loan_other">%1$d cards &amp; loans</string>
+    <string name="count_card_or_loan_one">%1$d card or loan</string>
+    <string name="count_card_or_loan_other">%1$d cards or loans</string>
+    <string name="count_promo_one">%1$d 0%% promo</string>
+    <string name="count_promo_other">%1$d 0%% promos</string>
+    <string name="count_payment_record_one">%1$d payment record</string>
+    <string name="count_payment_record_other">%1$d payment records</string>
+    <string name="count_holding_one">%1$d holding</string>
+    <string name="count_holding_other">%1$d holdings</string>
+    <string name="count_entry_one">%1$d entry</string>
+    <string name="count_entry_other">%1$d entries</string>
+    <string name="count_month_one">%1$d month</string>
+    <string name="count_month_other">%1$d months</string>
+    <string name="count_paycheck_one">%1$d paycheck</string>
+    <string name="count_paycheck_other">%1$d paychecks</string>
+    <string name="count_upcoming_paycheck_one">%1$d upcoming paycheck</string>
+    <string name="count_upcoming_paycheck_other">%1$d upcoming paychecks</string>
+    <string name="count_day_one">%1$d day</string>
+    <string name="count_day_other">%1$d days</string>
+    <string name="count_transaction_one">%1$d transaction</string>
+    <string name="count_transaction_other">%1$d transactions</string>
+    <string name="count_recurring_item_one">%1$d recurring item</string>
+    <string name="count_recurring_item_other">%1$d recurring items</string>
+    <string name="count_recurring_pattern_one">%1$d recurring pattern</string>
+    <string name="count_recurring_pattern_other">%1$d recurring patterns</string>
+    <string name="count_new_account_one">%1$d new account</string>
+    <string name="count_new_account_other">%1$d new accounts</string>
+    <string name="count_bank_warning_one">%1$d bank warning</string>
+    <string name="count_bank_warning_other">%1$d bank warnings</string>
+    <string name="count_sheet_one">%1$d sheet</string>
+    <string name="count_sheet_other">%1$d sheets</string>
+    <string name="count_monthly_interest_charge_one">%1$d monthly interest charge</string>
+    <string name="count_monthly_interest_charge_other">%1$d monthly interest charges</string>
+    <string name="count_scheduled_debt_payment_one">%1$d scheduled debt payment</string>
+    <string name="count_scheduled_debt_payment_other">%1$d scheduled debt payments</string>
+    <string name="count_past_due_bill_one">%1$d past-due bill</string>
+    <string name="count_past_due_bill_other">%1$d past-due bills</string>
+    <string name="count_old_synced_item_one">%1$d old synced item</string>
+    <string name="count_old_synced_item_other">%1$d old synced items</string>
+    <string name="count_shares_value">%1$s shares</string>
+
+    <!-- Content Descriptions -->
+    <string name="cd_brand_icon">1337 Budgeting icon</string>
+    <string name="cd_previous_month">Previous month</string>
+    <string name="cd_next_month">Next month</string>
+    <string name="cd_clear_search">Clear search</string>
+    <string name="cd_close">Close</string>
+    <string name="cd_add_bill_or_paycheck">Add bill or paycheck</string>
+    <string name="cd_sync_simplefin">Sync SimpleFIN</string>
+    <string name="cd_simplefin_sync_options">SimpleFIN sync options</string>
+    <string name="cd_change_category">Change category</string>
+    <string name="cd_edit_row">Edit row</string>
+    <string name="cd_edit_account">Edit account</string>
+    <string name="cd_edit_card_or_loan">Edit card or loan</string>
+    <string name="cd_delete_card_or_loan">Delete card or loan</string>
+    <string name="cd_edit_promo" formatted="false">Edit promo</string>
+    <string name="cd_delete_promo" formatted="false">Delete promo</string>
+    <string name="cd_edit_goal">Edit goal</string>
+    <string name="cd_open_accounts">Open Accounts</string>
+    <string name="cd_open_payoff_plan">Open payoff plan</string>
+    <string name="cd_toggle_paid">Toggle paid</string>
+    <string name="cd_mark_paid">Mark paid</string>
+    <string name="cd_mark_pending">Mark pending</string>
+    <string name="cd_mark_completed">Mark completed</string>
+    <string name="cd_already_paid">Already paid</string>
+    <string name="cd_delay_to_next_paycheck">Delay to next paycheck</string>
+    <string name="cd_undo_goal_transfer">Undo goal transfer</string>
+    <string name="cd_mark_goal_saved">Mark goal saved</string>
+    <string name="cd_undo_priority_debt_payoff">Undo priority debt payoff</string>
+    <string name="cd_mark_priority_debt_paid">Mark priority debt paid</string>
+    <string name="cd_remove_priority">Remove priority</string>
+    <string name="cd_mark_priority_debt">Mark as priority debt</string>
+    <string name="cd_move_priority_up">Move priority up</string>
+    <string name="cd_move_priority_down">Move priority down</string>
+    <string name="cd_close_search">Close search</string>
+    <string name="cd_search_bills_and_debts">Search bills and debts</string>
+    <string name="cd_transfer_between_accounts">Transfer between accounts</string>
+    <string name="cd_history">History</string>
+    <string name="cd_undo_contribution">Undo contribution</string>
+    <string name="cd_theme_value">Theme: %1$s</string>
+
+    <!-- Navigation Destinations -->
+    <string name="nav_calendar">Calendar</string>
+    <string name="nav_bills_and_debts">Bills &amp; Debts</string>
+    <string name="nav_accounts">Accounts</string>
+    <string name="nav_more">More</string>
+
+    <!-- Theme Modes -->
+    <string name="theme_oled_black">OLED Black</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+
+    <!-- App Lock -->
+    <string name="app_lock_prompt_title">Unlock 1337 Budgeting</string>
+    <string name="app_lock_prompt_subtitle">Confirm your screen lock to view your budget</string>
+    <string name="app_lock_overlay_title">1337 Budgeting is Locked</string>
+    <string name="app_lock_overlay_subtitle">Verify with your device PIN, pattern, or biometric to continue.</string>
+
+    <!-- Enums -->
+    <string name="item_kind_bill">Bill</string>
+    <string name="item_kind_debt_payment">Debt Payment</string>
+    <string name="item_kind_payroll">Paycheck</string>
+    <string name="item_kind_income">Other Income</string>
+
+    <string name="freq_one_time">One-Time</string>
+    <string name="freq_weekly">Weekly</string>
+    <string name="freq_monthly">Monthly</string>
+    <string name="freq_yearly">Yearly</string>
+
+    <string name="payback_none">Pay Once</string>
+    <string name="payback_weekly">Weekly</string>
+    <string name="payback_bi_weekly">Bi-Weekly</string>
+    <string name="payback_monthly">Monthly</string>
+
+    <string name="schedule_mode_day_of_month">Day of Month</string>
+    <string name="schedule_mode_nth_weekday">Weekday Pattern</string>
+
+    <string name="ordinal_first">1st</string>
+    <string name="ordinal_second">2nd</string>
+    <string name="ordinal_third">3rd</string>
+    <string name="ordinal_fourth">4th</string>
+    <string name="ordinal_last">Last</string>
+
+    <string name="debt_tx_payment">Payment</string>
+    <string name="debt_tx_interest_accrual">Monthly Interest</string>
+    <string name="debt_tx_manual_adjustment">Balance Update</string>
+
+    <string name="bank_type_checking">Checking</string>
+    <string name="bank_type_cash">Cash / Wallet</string>
+    <string name="bank_type_savings">Savings</string>
+    <string name="bank_type_money_market">Money Market</string>
+    <string name="bank_type_cd">CD</string>
+    <string name="bank_type_hsa">HSA / FSA</string>
+    <string name="bank_type_investment">Investment</string>
+    <string name="bank_type_retirement">Retirement</string>
+
+    <string name="accrual_daily_compounding">daily compounding</string>
+    <string name="accrual_daily_simple">daily simple</string>
+    <string name="accrual_monthly_periodic">monthly APR/12</string>
+
+    <string name="debt_type_credit_card">Credit Card</string>
+    <string name="debt_type_line_of_credit">Line of Credit</string>
+    <string name="debt_type_loan">Loan</string>
+    <string name="debt_type_mortgage">Mortgage</string>
+
+    <string name="account_tx_income_deposit">Deposit</string>
+    <string name="account_tx_bill_payment">Bill Payment</string>
+    <string name="account_tx_goal_transfer">Goal Transfer</string>
+    <string name="account_tx_account_transfer">Account Transfer</string>
+    <string name="account_tx_manual_adjustment">Balance Update</string>
+
+    <string name="split_auto">Auto Split</string>
+    <string name="split_no_split">Pay in Full</string>
+    <string name="split_two_checks">2 Paychecks</string>
+    <string name="split_three_checks">3 Paychecks</string>
+    <string name="split_four_checks">4 Paychecks</string>
+
+    <string name="surplus_goals_first">Savings Goals First</string>
+    <string name="surplus_priority_debts_first">Priority Debts First</string>
+
+    <string name="import_source_spreadsheet">Spreadsheet</string>
+    <string name="import_source_backup_merge">Backup Merge</string>
+    <string name="import_source_simplefin" translatable="false">SimpleFIN</string>
+
+    <string name="conflict_overwrite">Update Existing</string>
+    <string name="conflict_add_new">Add as Copy</string>
+
+    <string name="filter_all">All</string>
+    <string name="filter_unmatched">Unmatched</string>
+    <string name="filter_matched">Matched</string>
+    <string name="filter_deposits">Deposits (+)</string>
+    <string name="filter_charges">Charges (-)</string>
+    <string name="filter_payments">Payments</string>
+    <string name="filter_charges_short">Charges</string>
+    <string name="filter_pending">Pending</string>
+
+    <string name="strategy_avalanche">Avalanche</string>
+    <string name="strategy_avalanche_subtitle">Highest APR first — saves the most interest</string>
+    <string name="strategy_avalanche_short">Highest APR first</string>
+    <string name="strategy_snowball">Snowball</string>
+    <string name="strategy_snowball_subtitle">Smallest balance first — fastest early wins</string>
+    <string name="strategy_snowball_short">Smallest balance</string>
+    <string name="strategy_minimums">Minimums Only</string>
+    <string name="strategy_minimums_subtitle">Minimums without rolling over freed payments</string>
+
+    <!-- Schedule Descriptions -->
+    <string name="schedule_one_time_on">One-time on %1$s</string>
+    <string name="schedule_one_time_split">One-time • %1$d %2$s payments of %3$s starting %4$s</string>
+    <string name="schedule_weekly_on">Weekly on %1$s</string>
+    <string name="schedule_biweekly_on">Bi-Weekly on %1$s</string>
+    <string name="schedule_every_n_weeks_on">Every %1$d weeks on %2$s</string>
+    <string name="schedule_monthly_prefix">Monthly</string>
+    <string name="schedule_every_n_months_prefix">Every %1$d months</string>
+    <string name="schedule_yearly_prefix">Yearly</string>
+    <string name="schedule_every_n_years_prefix">Every %1$d years</string>
+    <string name="schedule_prefix_on_the">%1$s on the %2$s</string>
+    <string name="schedule_prefix_on_ordinal_dow">%1$s on %2$s %3$s</string>
+    <string name="schedule_prefix_on_month_day">%1$s on %2$s %3$s</string>
+    <string name="schedule_prefix_on_ordinal_dow_of_month">%1$s on %2$s %3$s of %4$s</string>
+    <string name="schedule_preview_ends">%1$s • Ends %2$s</string>
+    <string name="schedule_preview_first_due">%1$s • First due: %2$s</string>
+
+    <!-- Paycheck Planner Action Notes -->
+    <string name="plan_note_save_for_bill">Save for %1$s (due %2$s)</string>
+    <string name="plan_note_pay_by">Pay by %1$s</string>
+    <string name="plan_note_save_part_for_bill">Save %1$s for %2$s (due %3$s)</string>
+    <string name="plan_note_final_part">Final part — pay %1$s by %2$s</string>
+    <string name="plan_note_saved_for_goal">Saved %1$s for %2$s</string>
+    <string name="plan_note_paid_extra_priority">Paid %1$s extra toward %2$s debt (%3$s)</string>
+    <string name="plan_note_priority_rank_lower">#%1$d priority</string>
+    <string name="plan_note_priority_lower">priority</string>
+    <string name="plan_note_checks_left">%1$s left</string>
+    <string name="plan_note_due_soon">Due soon</string>
+    <string name="plan_note_capped_suffix"> • capped at %1$d%%</string>
+    <string name="plan_note_save_for_goal">Save for %1$s (target %2$s • %3$s%4$s)</string>
+    <string name="plan_note_extra_priority_payoff">Extra payoff toward #%1$d priority debt (%2$s)</string>
+
+    <!-- Calendar / Overview Screen -->
+    <string name="cal_view_by_date">Calendar</string>
+    <string name="cal_view_by_paycheck">By Paycheck</string>
+    <string name="cal_view_insights">Insights</string>
+    <string name="cal_subtitle_date">Calendar &amp; Cashflow</string>
+    <string name="cal_subtitle_paycheck">Paycheck Bill &amp; Goal Plan</string>
+    <string name="cal_subtitle_insights">Spending Breakdown &amp; Upcoming</string>
+    <string name="cal_metric_income">Income</string>
+    <string name="cal_metric_received_sub">Received %1$s</string>
+    <string name="cal_metric_bills_debts">Bills &amp; Debts</string>
+    <string name="cal_metric_paid_sub">Paid %1$s</string>
+    <string name="cal_metric_left_over">Left Over</string>
+    <string name="cal_strip_cash">Cash</string>
+    <string name="cal_strip_savings">Savings</string>
+    <string name="cal_strip_invested">Invested</string>
+    <string name="cal_chip_cap">Cap %1$d%%</string>
+    <string name="cal_chip_skipped_count">Skipped (%1$d)</string>
+    <string name="cal_scheduled_date">Scheduled • %1$s</string>
+    <string name="cal_month_schedule">%1$s Schedule</string>
+    <string name="cal_badge_save_amount">Save %1$s</string>
+    <string name="cal_empty_day_title">Nothing scheduled on this day</string>
+    <string name="cal_empty_month_title">No bills or paychecks this month</string>
+    <string name="cal_empty_message">Tap + to add a one-time or recurring bill, card payment, or paycheck.</string>
+    <string name="cal_skipped_dates_header">Skipped Dates (%1$d)</string>
+    <string name="cal_skipped_row_meta">%1$s • %2$s • Skipped</string>
+    <string name="cal_legend_income">Income</string>
+    <string name="cal_legend_bills">Bills</string>
+    <string name="cal_legend_to_save">To Save</string>
+    <string name="cal_empty_paychecks_title">No paychecks in %1$s</string>
+    <string name="cal_empty_paychecks_message">Add a paycheck or income item to automatically organize bills by paycheck, split large bills, and fund savings goals.</string>
+    <string name="cal_due_before_first_paycheck">Due Before First Paycheck</string>
+    <string name="cal_covered_by_cash">Covered by spendable cash balance (%1$s)</string>
+    <string name="cal_cash_short_by">Cash balance (%1$s) is short by %2$s</string>
+    <string name="cal_due_pay_from_cash">Due %1$s • Pay from cash</string>
+    <string name="cal_already_set_aside_last_month">Already Set Aside Last Month</string>
+    <string name="cal_title_due_date">%1$s (due %2$s)</string>
+    <string name="cal_bucket_cap_badge">%1$d%% cap</string>
+    <string name="cal_bucket_for_bills">For Bills</string>
+    <string name="cal_bucket_goals_debt">Goals / Debt</string>
+    <string name="cal_bucket_for_goals">For Goals</string>
+    <string name="cal_bucket_breathing_room">Breathing Room</string>
+    <string name="cal_bucket_left_to_spend">Left to Spend</string>
+    <string name="cal_bucket_empty">No bills, savings goals, or priority debts assigned to this paycheck.</string>
+    <string name="cal_bucket_goals_header">Savings Goals (tap to mark saved)</string>
+    <string name="cal_bucket_priority_debts_header">Priority Debt Payoff (tap to mark paid)</string>
+    <string name="cal_past_due_title">Past Due (%1$d)</string>
+    <string name="cal_past_due_subtitle">Unpaid bills from earlier dates — mark paid or delay to your next paycheck.</string>
+    <string name="cal_delay_to_next_check">Delay to Next Check</string>
+    <string name="cal_delay_all">Delay All</string>
+    <string name="cal_due_days_overdue">Due %1$s • %2$dd overdue</string>
+
+    <!-- Insights -->
+    <string name="insights_cashflow_split">Cashflow Split</string>
+    <string name="insights_percent_left_over">%1$d%% left over</string>
+    <string name="insights_percent_over_income">%1$d%% over income</string>
+    <string name="insights_paid_so_far">Paid So Far</string>
+    <string name="insights_received_income">Received Income</string>
+    <string name="insights_bills_exceed_income">Scheduled bills exceed scheduled income by %1$s this month.</string>
+    <string name="insights_spending_by_category">Spending by Category</string>
+    <string name="insights_no_expenses">No scheduled bills or debt payments this month yet.</string>
+    <string name="insights_category_share">%1$s (%2$d%%)</string>
+    <string name="insights_paid_of">Paid %1$s of %2$s</string>
+    <string name="insights_upcoming_7_days">Upcoming (Next 7 Days)</string>
+    <string name="insights_pending_in_month">Pending in %1$s</string>
+    <string name="insights_all_caught_up">All caught up for the next 7 days!</string>
+    <string name="insights_all_completed">All scheduled items are completed.</string>
+
+    <!-- Occurrence Detail Dialog -->
+    <string name="occ_moved_from">%1$s (moved from %2$s)</string>
+    <string name="occ_amount_this_date">Amount for This Date ($)</string>
+    <string name="occ_delay_section_title">Delay Payment to Another Check</string>
+    <string name="occ_assigned_paycheck_note">Currently assigned to %1$s paycheck or later.</string>
+    <string name="occ_action_next_check">Next Check</string>
+    <string name="occ_action_hide_checks">Hide Checks</string>
+    <string name="occ_action_pick_check">Pick Check</string>
+    <string name="occ_action_reset_schedule">Reset Schedule</string>
+    <string name="occ_note_label">Note for This Date (Optional)</string>
+    <string name="occ_note_placeholder">Confirmation #, partial payment, etc.</string>
+    <string name="occ_mark_as_received">Mark as Received</string>
+    <string name="occ_mark_as_paid">Mark as Paid</string>
+    <string name="occ_linked_account_adds">Linked Account: %1$s (%2$s). Marking received adds this amount automatically.</string>
+    <string name="occ_linked_account_deducts">Linked Account: %1$s (%2$s). Marking paid deducts this amount automatically.</string>
+    <string name="occ_linked_debt_info">Linked Card / Loan: %1$s (%2$s left). Marking paid lowers this balance automatically.</string>
+    <string name="occ_fully_covered_promo" formatted="false">Current balance is fully covered by 0% special financing — no standard APR interest right now.</string>
+    <string name="occ_skip_cycle">Skip Cycle (Don\'t Pay)</string>
+    <string name="occ_edit_rule">Edit Rule</string>
+
+    <!-- Paycheck Cap Controls -->
+    <string name="cap_max_used">Max paycheck used: %1$d%%</string>
+    <string name="cap_cushion_percent">%1$d%% cushion</string>
+    <string name="cap_no_cushion">No cushion</string>
+    <string name="cap_description_with_buffer">Auto-split bills, savings goal transfers, and extra priority-debt payoffs stay within %1$d%% of each paycheck, reserving %2$d%% breathing room.</string>
+    <string name="cap_description_full" formatted="false">Up to 100% of each paycheck can be suggested for bills, savings goals, and priority-debt payoff.</string>
+    <string name="cap_surplus_order_title">Surplus Allocation Order</string>
+    <string name="cap_surplus_order_desc">After bills are covered, choose which leftover suggestions fill remaining paycheck capacity first.</string>
+    <string name="cap_dialog_title">Paycheck Limit &amp; Breathing Room</string>
+
+    <!-- APR Interest Estimate Card -->
+    <string name="apr_preview_title_with_debt">Interest &amp; Payoff Preview • %1$s (%2$s)</string>
+    <string name="apr_preview_title">Interest &amp; Payoff Preview (%1$s)</string>
+    <string name="apr_interest_this_month">Interest this month</string>
+    <string name="apr_goes_toward_balance">Goes toward balance</string>
+    <string name="apr_next_month_interest">Next month\'s interest</string>
+    <string name="apr_doesnt_cover_warning">Heads up: this payment doesn\'t cover monthly interest, so the balance will grow.</string>
+    <string name="apr_est_time_to_payoff">Est. time to pay off</string>
+    <string name="apr_est_total_interest">Est. total interest</string>
+    <string name="apr_saves_interest">Saves %1$s in interest</string>
+    <string name="apr_saves_months_suffix"> (%1$d mo faster)</string>
+    <string name="apr_costs_more_interest">Costs %1$s more interest</string>
+    <string name="apr_costs_months_suffix"> (%1$d mo slower)</string>
+
+    <!-- Bills & Debts Screen -->
+    <string name="bills_filter_all">All</string>
+    <string name="bills_filter_debts">Cards &amp; Loans</string>
+    <string name="bills_filter_bills">Bills &amp; Payments</string>
+    <string name="bills_filter_income">Paychecks &amp; Income</string>
+    <string name="bills_sort_due_date">Next Due</string>
+    <string name="bills_sort_amount_desc">Highest $</string>
+    <string name="bills_sort_title_az">A–Z</string>
+    <string name="bills_subtitle">Recurring Bills, Paychecks &amp; Payoff Plans</string>
+    <string name="bills_metric_monthly_income">Monthly Income</string>
+    <string name="bills_metric_monthly_bills">Monthly Bills</string>
+    <string name="bills_metric_total_debt">Total Debt</string>
+    <string name="bills_metric_monthly_int">~%1$s/mo int.</string>
+    <string name="bills_search_placeholder">Search bills, paychecks, cards, or categories…</string>
+    <string name="bills_category_chip">Category: %1$s ×</string>
+    <string name="bills_action_bill_income">Bill / Income</string>
+    <string name="bills_action_card_loan">Card / Loan</string>
+    <string name="bills_compare_strategies">Compare Payoff Strategies (Avalanche vs. Snowball)</string>
+    <string name="bills_empty_all_title">Nothing scheduled yet</string>
+    <string name="bills_empty_all_msg" formatted="false">Add your paychecks, recurring bills, credit cards, loans, or 0% special financing plans to build your monthly budget.</string>
+    <string name="bills_header_debts">Cards &amp; Loans (%1$d)</string>
+    <string name="bills_empty_debts_search_title">No matching cards or loans</string>
+    <string name="bills_empty_debts_title">No cards or loans yet</string>
+    <string name="bills_empty_debts_search_msg">Try clearing your search filter.</string>
+    <string name="bills_empty_debts_msg" formatted="false">Add credit cards, 0% special financing promos, auto loans, or mortgages to estimate payoff dates and interest.</string>
+    <string name="bills_header_bills">Bills &amp; Payments (%1$d)</string>
+    <string name="bills_per_month_value">%1$s/mo</string>
+    <string name="bills_empty_bills_search_title">No matching bills</string>
+    <string name="bills_empty_bills_title">No bills added yet</string>
+    <string name="bills_empty_search_or_cat_msg">Try clearing your search or category filter.</string>
+    <string name="bills_empty_bills_msg">Tap + Bill / Income above to schedule rent, utilities, subscriptions, or linked card payments.</string>
+    <string name="bills_header_income">Paychecks &amp; Income (%1$d)</string>
+    <string name="bills_empty_income_search_title">No matching income</string>
+    <string name="bills_empty_income_title">No paychecks or income yet</string>
+    <string name="bills_empty_income_msg">Add your paycheck schedule to unlock automatic bill splitting and per-paycheck savings goals.</string>
+    <string name="bills_delete_promo_title">Delete 0%% Promo \"%1$s\"?</string>
+    <string name="bills_delete_promo_msg" formatted="false">This removes the special financing tracker. Your parent card balance stays the same.</string>
+    <string name="bills_delete_named_title">Delete \"%1$s\"?</string>
+    <string name="bills_delete_debt_msg" formatted="false">This deletes the card or loan, any 0% promo plans on it, and its history. Any recurring payments stay as regular bills.</string>
+    <string name="bills_delete_item_msg">This removes the scheduled item and its dates from your calendar.</string>
+    <string name="bills_no_payment_due_zero">No payment due ($0.00 balance)</string>
+    <string name="bills_no_payment_due_badge">No Payment Due</string>
+    <string name="bills_promo_suffix"> • 0%%: %1$s</string>
+    <string name="bills_left_suffix"> • %1$s left</string>
+    <string name="bills_auto_suffix"> • Auto</string>
+
+    <!-- Budget Item Category Presets -->
+    <string name="cat_housing">Housing</string>
+    <string name="cat_utilities">Utilities</string>
+    <string name="cat_groceries">Groceries</string>
+    <string name="cat_subscriptions">Subscriptions</string>
+    <string name="cat_insurance">Insurance</string>
+    <string name="cat_auto">Auto</string>
+    <string name="cat_dining">Dining</string>
+    <string name="cat_healthcare">Healthcare</string>
+    <string name="cat_debt">Debt</string>
+    <string name="cat_payroll">Payroll</string>
+    <string name="cat_side_income">Side Income</string>
+
+    <!-- Add/Edit Budget Item Dialog -->
+    <string name="item_dialog_edit_title">Edit Bill or Income</string>
+    <string name="item_dialog_from_item_title">Add Recurring from Item</string>
+    <string name="item_dialog_new_title">New Bill or Income</string>
+    <string name="item_default_payment_title">%1$s Payment</string>
+    <string name="item_name_placeholder">Rent, Paycheck, Visa Card</string>
+    <string name="item_category_placeholder">Utilities</string>
+    <string name="item_how_often">How Often</string>
+    <string name="item_expense_date_value">Expense Date: %1$s</string>
+    <string name="item_payback_plan">Payback Plan</string>
+    <string name="item_num_payback_payments">Number of %1$s Payments</string>
+    <string name="item_payments_range_label">Payments (2–60)</string>
+    <string name="item_payback_starts_on">Payback Starts On: %1$s</string>
+    <string name="item_day_of_week">Day of Week</string>
+    <string name="item_repeat_weeks">Repeat every (weeks)</string>
+    <string name="item_repeat_weeks_help">1 = every week, 2 = every two weeks</string>
+    <string name="item_schedule_pattern">Schedule Pattern</string>
+    <string name="item_month_label">Month</string>
+    <string name="item_day_of_month_label">Day of Month (1–31)</string>
+    <string name="item_day_of_month_help">Days that don\'t exist in shorter months move to the last day of the month.</string>
+    <string name="item_nth_weekday_help">Pick which weeks of the month (e.g., 2nd &amp; 4th Friday)</string>
+    <string name="item_repeat_months">Repeat every (months)</string>
+    <string name="item_repeat_years">Repeat every (years)</string>
+    <string name="item_repeat_months_help">1 = every month, 3 = quarterly</string>
+    <string name="item_repeat_years_help">1 = every year</string>
+    <string name="item_link_card_or_loan">Link to Card or Loan</string>
+    <string name="item_add_card_loan">Add Card/Loan</string>
+    <string name="item_card_loan_optional">Card or Loan (Optional)</string>
+    <string name="item_promo_dropdown_value">%1$s (%2$s at 0%%)</string>
+    <string name="item_regular_card_balance">Regular Card Balance</string>
+    <string name="item_target_promo_optional" formatted="false">Target 0% Promo (Optional)</string>
+    <string name="item_promo_dropdown_item">%1$s • %2$s (Pay %3$s/mo)</string>
+    <string name="item_set_promo_amount_chip">Set to %1$s/mo to pay off in time</string>
+    <string name="item_auto_deduct_title">Auto-deduct from balance on due date</string>
+    <string name="item_auto_deduct_desc">Automatically lowers the balance on the due date (also updates when marked Paid).</string>
+    <string name="item_paycheck_split">Paycheck Split</string>
+    <string name="item_paycheck_split_help">Auto pays bills in full on their check whenever they fit, and only splits when a bill doesn\'t fit.</string>
+    <string name="item_linked_account">Linked Account</string>
+    <string name="item_add_account">Add Account</string>
+    <string name="item_account_optional">Account (Optional)</string>
+    <string name="item_account_update_hint">Updates this account\'s balance when marked %1$s.</string>
+
+    <!-- Debt Card, Promos, Simulator, Strategy -->
+    <string name="debt_paid_percent_of">%1$d%% paid of %2$s</string>
+    <string name="debt_est_monthly_interest">~%1$s/mo interest</string>
+    <string name="debt_auto_interest_badge">Auto interest (%1$s)</string>
+    <string name="debt_promo_under_budgeted" formatted="false">0% promo under-budgeted</string>
+    <string name="debt_no_payment_due_header">No Payment Due ($0.00 Balance)</string>
+    <string name="debt_scheduled_payments">Scheduled Payments</string>
+    <string name="debt_no_payment_date_zero">No payment date while balance is $0.00</string>
+    <string name="debt_schedule_monthly_payment">Schedule Monthly Payment</string>
+    <string name="debt_promo_section_header">0%% Special Financing (%1$d)</string>
+    <string name="debt_interest_bearing_balance">Interest-bearing balance: %1$s</string>
+    <string name="debt_action_payoff_plan">Payoff Plan</string>
+    <string name="debt_action_log_payment">Log Payment</string>
+    <string name="debt_action_add_promo" formatted="false">+ 0% Promo</string>
+    <string name="debt_action_link_simplefin">Link SimpleFIN</string>
+    <string name="promo_status_paid_off">Paid off</string>
+    <string name="promo_status_expired">Ended %1$s — standard APR applies</string>
+    <string name="promo_status_active">%1$s left • Pay off by %2$s</string>
+    <string name="promo_pay_per_month">Pay %1$s/mo</string>
+    <string name="promo_pay_per_check_suffix"> (%1$s/paycheck)</string>
+    <string name="promo_update_amount">Update to %1$s/mo</string>
+    <string name="promo_schedule_amount">Schedule %1$s/mo</string>
+
+    <string name="promo_dialog_add_title" formatted="false">Add 0% Special Financing</string>
+    <string name="promo_dialog_edit_title" formatted="false">Edit 0% Promo</string>
+    <string name="promo_dialog_parent_apr">%1$s (Standard APR %2$s)</string>
+    <string name="promo_name_required">Promo Name *</string>
+    <string name="promo_name_placeholder">Best Buy TV, Dental, Tires</string>
+    <string name="promo_apr_label" formatted="false">Promo APR (%)</string>
+    <string name="promo_zero_removes_hint" formatted="false">Setting balance to $0.00 will remove this 0% promo and keep only the parent account.</string>
+    <string name="promo_length_question" formatted="false">How many months is the 0% promo?</string>
+    <string name="promo_months_chip">%1$d mo</string>
+    <string name="promo_custom_length">Custom length (months)</string>
+    <string name="promo_start_date_value">Start Date: %1$s</string>
+    <string name="promo_end_date_value">Promo End Date: %1$s</string>
+    <string name="promo_plan_card_title" formatted="false">0% Payoff Plan</string>
+    <string name="promo_plan_monthly_line">Pay %1$s/mo (%2$s left)</string>
+    <string name="promo_plan_check_line">About %1$s per paycheck (%2$s left)</string>
+    <string name="promo_plan_saves_line">Saves ~%1$s in %2$s interest</string>
+    <string name="promo_included_title">Already included in card\'s current balance</string>
+    <string name="promo_included_yes">Tracks this portion of %1$s\'s balance at 0%%.</string>
+    <string name="promo_included_no">Adds this promo balance on top of %1$s\'s current balance.</string>
+    <string name="promo_auto_schedule_title">Auto-schedule monthly payment</string>
+    <string name="promo_auto_schedule_desc">Adds a monthly payment so this promo is paid off before %1$s.</string>
+    <string name="promo_save_action">Save Promo</string>
+    <string name="promo_default_name" formatted="false">Promo</string>
+
+    <string name="promo_pay_title">Log Payment: %1$s</string>
+    <string name="promo_pay_desc">Promo balance left: %1$s. Also lowers the parent card balance.</string>
+    <string name="promo_pay_amount_label">Payment Amount ($)</string>
+
+    <string name="debt_dialog_add_named">Add %1$s</string>
+    <string name="debt_dialog_add_title">Add Card or Loan</string>
+    <string name="debt_dialog_move_named">Move to %1$s</string>
+    <string name="debt_dialog_edit_title">Edit Card or Loan</string>
+    <string name="debt_switch_to_bank_info">Switching to %1$s will convert this card/loan into a bank or asset account while keeping its synced history and SimpleFIN link.</string>
+    <string name="debt_name_placeholder_bank">Main Checking, High-Yield Savings</string>
+    <string name="debt_name_placeholder_debt">Chase Visa, Auto Loan, Mortgage</string>
+    <string name="debt_starting_label">Starting ($)</string>
+    <string name="debt_min_pay_label">Min Pay ($)</string>
+    <string name="debt_available_credit_label">Available Credit ($) — Optional</string>
+    <string name="debt_est_monthly_interest_preview">Est. monthly interest (%1$s): %2$s/mo</string>
+    <string name="debt_due_day_label">Payment Due Day (1–31)</string>
+    <string name="debt_auto_interest_title">Add monthly interest automatically</string>
+    <string name="debt_auto_interest_disabled_sfin">Disabled for SimpleFIN-connected accounts because balances are updated automatically via API sync.</string>
+    <string name="debt_auto_interest_desc">Adds %1$s APR interest each month to the interest-bearing balance (excludes active 0%% promos).</string>
+    <string name="debt_interest_day_label">Day interest posts (1–28)</string>
+    <string name="debt_priority_title">Priority debt to eliminate</string>
+    <string name="debt_priority_desc_active">Currently Priority #%1$d. Targeted first in Paycheck Plan and Payoff Simulator.</string>
+    <string name="debt_priority_desc_inactive">Pins to top and targets leftover paycheck capacity here first.</string>
+    <string name="debt_default_bills_title">Default account for bills</string>
+    <string name="debt_default_bills_desc">Used as your primary cash cushion in the Paycheck Plan.</string>
+    <string name="debt_link_merge_simplefin">Link / Merge with SimpleFIN</string>
+
+    <string name="sim_header_with_promo">%1$s • Total %2$s (%3$s APR • %4$s at 0%%)</string>
+    <string name="sim_header_standard">%1$s • %2$s • APR %3$s</string>
+    <string name="sim_title_with_promo">Interest-Bearing Balance Payoff Plan</string>
+    <string name="sim_title_standard">Payoff &amp; Interest Calculator</string>
+    <string name="sim_try_monthly_payment">Try a Monthly Payment ($)</string>
+    <string name="sim_update_scheduled_payment">Update Scheduled Payment to %1$s</string>
+    <string name="sim_linked_inactive_zero">Linked Payments (inactive at $0.00 balance)</string>
+    <string name="sim_linked_tap_to_edit">Scheduled Payments (tap to edit)</string>
+    <string name="sim_linked_zero_row">%1$s • No payment due ($0.00 balance)</string>
+    <string name="sim_log_payment_charge">Log Payment / Charge</string>
+    <string name="sim_add_one_month_interest">+1 Mo Interest</string>
+    <string name="sim_recent_activity">Recent Activity (%1$d)</string>
+    <string name="sim_view_all_items">View All Items</string>
+    <string name="sim_no_activity">No payments or interest charges yet.</string>
+    <string name="sim_date_pending">%1$s • Pending</string>
+
+    <string name="manual_debt_charge_title">Log Charge: %1$s</string>
+    <string name="manual_debt_pay_title">Log Payment: %1$s</string>
+    <string name="manual_debt_current_balance">Current balance: %1$s</string>
+    <string name="manual_debt_chip_payment">Payment (-)</string>
+    <string name="manual_debt_chip_charge">New Charge (+)</string>
+    <string name="manual_debt_charge_amount_label">Charge Amount ($)</string>
+    <string name="manual_debt_charge_placeholder">Purchase, fee, or adjustment</string>
+    <string name="manual_debt_payment_placeholder">Card payment</string>
+    <string name="manual_debt_action_charge">Log Charge</string>
+
+    <string name="strategy_dialog_title">Multi-Debt Payoff Strategy</string>
+    <string name="strategy_dialog_subtitle">Total debt: %1$s • Base minimums: %2$s/mo</string>
+    <string name="strategy_extra_budget_label">Extra Monthly Budget ($)</string>
+    <string name="strategy_diff_callout">Avalanche saves %1$s more in interest than Snowball with %2$s/mo extra.</string>
+    <string name="strategy_order_title">%1$s Payoff Order</string>
+    <string name="strategy_priority_note">Priority debts (#1, #2, …) are targeted first before applying %1$s order to remaining debts.</string>
+    <string name="strategy_step_meta">%1$s • APR %2$s</string>
+    <string name="strategy_int_label">Int: %1$s</string>
+
+    <!-- Accounts & Goals Screen -->
+    <string name="acct_filter_all">All</string>
+    <string name="acct_filter_cash_savings">Cash &amp; Savings</string>
+    <string name="acct_filter_investments">Investments &amp; HSA</string>
+    <string name="acct_filter_credit_loans">Credit &amp; Loans</string>
+    <string name="acct_filter_goals">Goals</string>
+    <string name="acct_subtitle">Cash, Investments, Credit &amp; Goals</string>
+    <string name="acct_metric_goals_saved">Goals Saved</string>
+    <string name="acct_metric_net_worth">Net Worth</string>
+    <string name="acct_metric_debts_sub">Debts %1$s</string>
+    <string name="acct_metric_assets_sub">Assets %1$s</string>
+    <string name="acct_search_placeholder">Search accounts, cards or loans…</string>
+    <string name="acct_action_account">Account</string>
+    <string name="acct_action_new_goal">New Goal</string>
+    <string name="acct_header_cash">Cash &amp; Savings (%1$d)</string>
+    <string name="acct_empty_cash_title">No cash or savings accounts yet</string>
+    <string name="acct_empty_cash_msg">Add Checking, Cash, Savings, Money Market, or CD accounts to track balances and paycheck cushion.</string>
+    <string name="acct_header_investments">Investments &amp; HSA (%1$d)</string>
+    <string name="acct_empty_investments_title">No investment or HSA accounts yet</string>
+    <string name="acct_empty_investments_msg">Add Brokerage, 401(k) / IRA Retirement, or HSA / FSA accounts manually or sync them with SimpleFIN.</string>
+    <string name="acct_header_credit">Credit &amp; Loans (%1$d)</string>
+    <string name="acct_empty_credit_title">No credit cards or loans yet</string>
+    <string name="acct_empty_credit_msg">Add credit cards, lines of credit, auto/student loans, or mortgages to include them in your net worth and payoff plans.</string>
+    <string name="acct_header_goals">Savings Goals (%1$d)</string>
+    <string name="acct_empty_goals_title">No savings goals yet</string>
+    <string name="acct_empty_goals_msg">Set a goal and target date (like a vacation or emergency fund) to see how much to save each paycheck.</string>
+    <string name="acct_add_choice_title">Add an Account</string>
+    <string name="acct_add_choice_msg">What kind of account would you like to add?</string>
+    <string name="acct_add_choice_bank">Cash, Savings, Investment or HSA</string>
+    <string name="acct_add_choice_debt">Credit Card, Loan or Mortgage</string>
+    <string name="acct_add_choice_simplefin">Check SimpleFIN for New Accounts</string>
+    <string name="acct_reclassify_subtitle">Switch between any of the 12 account categories. Synced history and linked bills are preserved automatically.</string>
+    <string name="acct_delete_account_msg">This removes the account and its balance history. Linked bills and goals will stay intact and simply be unlinked.</string>
+    <string name="acct_delete_goal_msg">This deletes the savings goal and its activity log. Your bank account balances won\'t change.</string>
+    <string name="acct_holdings_preview">Holdings: %1$s</string>
+    <string name="acct_holdings_more"> (+%1$d more)</string>
+    <string name="acct_action_update_balance">Update Balance</string>
+    <string name="acct_badge_at_zero">%1$s at 0%%</string>
+
+    <string name="acct_dialog_add_title">Add Account</string>
+    <string name="acct_dialog_edit_title">Edit Account</string>
+    <string name="acct_dialog_type_label">Account Type</string>
+    <string name="acct_dialog_move_to_debt_info">Saving will move this account to Cards &amp; Loans while keeping its synced history and linked bills.</string>
+    <string name="acct_dialog_name_required">Account Name *</string>
+    <string name="acct_dialog_name_placeholder">Main Checking, HYSA, 401(k), HSA</string>
+    <string name="acct_dialog_avail_balance_optional">Available Balance ($) — Optional</string>
+    <string name="acct_dialog_default_bills_title">Default Account for Bills</string>
+    <string name="acct_dialog_default_bills_desc">Use as your primary account for paychecks and bills.</string>
+
+    <string name="set_balance_title">Update %1$s</string>
+    <string name="set_balance_new_label">New Balance ($)</string>
+    <string name="set_balance_placeholder">Matched with bank app</string>
+    <string name="adjust_balance_title">Add or Subtract: %1$s</string>
+    <string name="adjust_balance_add">+ Add Money</string>
+    <string name="adjust_balance_subtract">- Subtract Money</string>
+    <string name="transfer_dialog_title">Transfer Between Accounts</string>
+    <string name="transfer_from_account">From Account</string>
+    <string name="transfer_to_account">To Account</string>
+
+    <!-- Savings Goals -->
+    <string name="goal_target_label">Target: %1$s</string>
+    <string name="goal_manual_label">Manual goal</string>
+    <string name="goal_badge_reached">Goal Reached</string>
+    <string name="goal_badge_target_passed">Target Passed</string>
+    <string name="goal_badge_in_plan">In Paycheck Plan</string>
+    <string name="goal_card_done_msg">Goal target reached!</string>
+    <string name="goal_card_save_per_check">Save %1$s per paycheck</string>
+    <string name="goal_card_past_due">Target date passed — %1$s left</string>
+    <string name="goal_card_save_per_month">Save %1$s per month</string>
+    <string name="goal_card_sub_checks">%1$s across %2$s (%3$s/mo)</string>
+    <string name="goal_card_sub_add_paycheck">Add a Paycheck item to split this goal automatically across paychecks</string>
+    <string name="goal_action_add_withdraw">Add / Withdraw</string>
+    <string name="goal_dialog_new_title">New Savings Goal</string>
+    <string name="goal_dialog_edit_title">Edit Savings Goal</string>
+    <string name="goal_name_required">Goal Name *</string>
+    <string name="goal_name_placeholder">Hawaii Vacation, Emergency Fund</string>
+    <string name="goal_target_required">Target ($) *</string>
+    <string name="goal_saved_dollars">Saved ($)</string>
+    <string name="goal_auto_budget_title">Auto-budget per paycheck</string>
+    <string name="goal_auto_budget_desc">Calculates a suggested amount per paycheck toward a target date. Turn off for smaller goals you want to track manually.</string>
+    <string name="goal_preset_3m">+3 mo</string>
+    <string name="goal_preset_6m">+6 mo</string>
+    <string name="goal_preset_1y">+1 yr</string>
+    <string name="goal_preset_2y">+2 yr</string>
+    <string name="goal_preview_sub_checks">%1$s across %2$s (%3$s/mo).</string>
+    <string name="goal_preview_sub_add_paycheck">Add a Paycheck item to split this goal across %1$s.</string>
+    <string name="goal_holding_account_label">Account Holding This Goal (Optional)</string>
+    <string name="goal_update_title">Update \"%1$s\"</string>
+    <string name="goal_saved_of_target">Saved %1$s of %2$s</string>
+    <string name="goal_chip_save_money">+ Save Money</string>
+    <string name="goal_chip_withdraw">- Withdraw</string>
+    <string name="goal_dont_adjust_account">Don\'t adjust another account</string>
+    <string name="goal_move_from_account">Move From Account (Optional)</string>
+    <string name="goal_move_back_to_account">Move Back To Account (Optional)</string>
+    <string name="goal_also_update_linked">Also update %1$s</string>
+    <string name="goal_also_update_linked_desc">Keeps your linked account balance in sync with this change.</string>
+    <string name="goal_activity_title">%1$s Activity</string>
+    <string name="goal_activity_empty">No savings logged yet.</string>
+    <string name="goal_withdrawal_default">Withdrawal</string>
+    <string name="goal_undo_entry_title">Undo Entry?</string>
+    <string name="goal_undo_entry_msg">Reverses %1$s on \"%2$s\".</string>
+
+    <!-- Export / Backup / More / Settings Screen -->
+    <string name="more_tab_sync_backup">Sync &amp; Backup</string>
+    <string name="more_tab_reports">Reports</string>
+    <string name="more_tab_settings">Settings</string>
+    <string name="more_subtitle">Bank Sync, Backup, Reports &amp; Theme</string>
+    <string name="simplefin_menu_sync_chosen">Sync Chosen Accounts</string>
+    <string name="simplefin_menu_check_new">Check for New Accounts</string>
+    <string name="simplefin_card_title">Bank Sync (SimpleFIN)</string>
+    <string name="simplefin_card_desc_connected">Connected directly from this device via SimpleFIN Bridge. Your login key is stored encrypted with Android Keystore.</string>
+    <string name="simplefin_card_desc_disconnected">Sync checking, savings, investments, retirement, HSA, credit cards, and loans using a SimpleFIN Bridge Setup Token.</string>
+    <string name="simplefin_synced_at">Synced %1$s</string>
+    <string name="simplefin_action_sync_chosen">Sync Chosen</string>
+    <string name="simplefin_action_check_new">Check New</string>
+    <string name="simplefin_action_review_all">Review All SimpleFIN Accounts</string>
+    <string name="simplefin_match_title">Auto-mark bills &amp; paychecks from bank activity</string>
+    <string name="simplefin_match_desc">Automatically mark scheduled bills paid and paychecks received when a posted bank transaction matches (pending charges are ignored).</string>
+    <string name="simplefin_auto_sync_title">Refresh balances daily</string>
+    <string name="simplefin_auto_sync_desc">Automatically update connected account balances once a day in the background.</string>
+    <string name="simplefin_action_disconnect">Disconnect Bank Sync</string>
+    <string name="simplefin_action_connect">Connect SimpleFIN</string>
+    <string name="simplefin_connect_dialog_title">Connect SimpleFIN Bridge</string>
+    <string name="simplefin_connect_dialog_desc">Paste a Setup Token from beta-bridge.simplefin.org (or an existing Access URL). Tokens are claimed once and stored encrypted on this device.</string>
+    <string name="simplefin_token_label">Setup Token or Access URL</string>
+    <string name="simplefin_connect_match_desc">Automatically mark scheduled bills paid and paychecks received when a matching posted transaction syncs (off by default; pending charges ignored).</string>
+    <string name="simplefin_connect_auto_sync_desc">Update synced account balances automatically once per day in the background.</string>
+    <string name="simplefin_disconnect_title">Disconnect Bank Sync?</string>
+    <string name="simplefin_disconnect_msg">This removes your encrypted SimpleFIN connection from this device. Your existing accounts, cards, loans, and bills stay untouched.</string>
+
+    <string name="import_card_title">Import from Spreadsheet</string>
+    <string name="import_card_desc" formatted="false">Bring in bills, paychecks, accounts, credit cards, loans, 0% promos, or goals from Excel (.xlsx), Google Sheets, or CSV/TSV. You can review and edit every row before saving.</string>
+    <string name="import_choose_spreadsheet">Choose Spreadsheet File</string>
+
+    <string name="backup_card_title">Backup &amp; Restore (.bak)</string>
+    <string name="backup_desc_without_promos">Back up %1$s, %2$s, %3$s, and %4$s. When restoring, you can merge changes or replace everything.</string>
+    <string name="backup_desc_with_promos">Back up %1$s, %2$s, %3$s, %4$s, and %5$s. When restoring, you can merge changes or replace everything.</string>
+    <string name="backup_action_save">Save Backup</string>
+    <string name="backup_action_share">Share Backup</string>
+    <string name="backup_action_restore">Restore Backup</string>
+    <string name="backup_chooser_share">Share 1337 Budgeting Backup</string>
+    <string name="backup_restore_title">Restore Backup</string>
+    <string name="backup_found_in">Found in \"%1$s\":</string>
+    <string name="backup_found_line" translatable="false">• %1$s</string>
+    <string name="backup_found_debts_promos">• %1$s &amp; %2$s</string>
+    <string name="backup_restore_hint">You can review and merge entries into your current data (choosing how to handle any duplicates), or replace everything on this device.</string>
+    <string name="backup_action_review_merge">Review &amp; Merge with Current Data</string>
+    <string name="backup_action_replace_all">Replace Everything on This Device</string>
+    <string name="backup_confirm_replace_title">Replace Everything?</string>
+    <string name="backup_confirm_replace_msg">This will clear all current bills, accounts, goals, cards, loans, 0%% promos, and payment history on this device and replace them with \"%1$s\".</string>
+    <string name="backup_action_replace_confirm">Replace Everything</string>
+
+    <string name="reports_month_label">Report Month</string>
+    <string name="reports_spreadsheet_title">Spreadsheet Export (Excel / Sheets)</string>
+    <string name="reports_spreadsheet_desc" formatted="false">Builds a 6-tab workbook with live formulas: Summary, Monthly Schedule, Paycheck Plan, Accounts &amp; Goals, Bills &amp; Rules, and Cards, Loans &amp; 0% Promos — or a flat CSV.</string>
+    <string name="reports_open_sheets">Open in Google Sheets (.xlsx)</string>
+    <string name="reports_save_xlsx">Save .xlsx</string>
+    <string name="reports_save_csv">Save .csv</string>
+    <string name="reports_pdf_title">PDF Calendar Report</string>
+    <string name="reports_pdf_desc">Page 1 is a printable landscape %1$s calendar. Following pages include all accounts &amp; net worth, your paycheck plan, savings goals, schedule, and cards &amp; loans.</string>
+    <string name="reports_open_share">Open / Share</string>
+    <string name="reports_save_pdf">Save PDF</string>
+
+    <string name="settings_appearance_title">Appearance &amp; Theme</string>
+    <string name="settings_appearance_desc">Choose OLED True Black (#000000) for maximum contrast and battery savings, Light mode, or follow your phone\'s system theme.</string>
+    <string name="settings_language_title">Language</string>
+    <string name="settings_language_desc">Choose your preferred display language for menus, reports, notifications, and dates.</string>
+    <string name="settings_language_change">Change Language</string>
+    <string name="language_picker_title">Select Language</string>
+    <string name="language_search_placeholder">Search language…</string>
+    <string name="language_system_default">System Default</string>
+    <string name="language_system_default_subtitle">Follow Android device language</string>
+    <string name="language_no_matches">No matching languages</string>
+    <string name="settings_paycheck_cap_title">Paycheck Limit &amp; Breathing Room</string>
+    <string name="settings_paycheck_cap_desc">Control the maximum percentage of each paycheck suggested for bills, savings goals, and priority debt payoffs so you always keep a buffer.</string>
+    <string name="settings_reminders_title">Reminders (Local Only)</string>
+    <string name="settings_reminders_desc" formatted="false">Get on-device alerts for upcoming unpaid bills and expiring 0% special financing promos. Zero cloud servers.</string>
+    <string name="settings_bill_reminders_title">Upcoming bill reminders</string>
+    <string name="settings_bill_reminders_desc">Notify once daily when unpaid bills are coming due soon.</string>
+    <string name="settings_remind_days_label">Remind me before due date</string>
+    <string name="settings_promo_reminders_title" formatted="false">0% Promo expiration alerts</string>
+    <string name="settings_promo_reminders_desc" formatted="false">Warn 30 days and 7 days before a 0% special financing deadline.</string>
+    <string name="settings_app_lock_title">Privacy &amp; App Lock</string>
+    <string name="settings_app_lock_desc">Protect your balances and synced accounts with your phone\'s existing PIN, pattern, fingerprint, or face unlock.</string>
+    <string name="settings_app_lock_toggle_title">Require device unlock on open</string>
+    <string name="settings_app_lock_toggle_on">Locks the app whenever you leave and return.</string>
+    <string name="settings_app_lock_toggle_off">Set a screen lock in Android Settings first to enable App Lock.</string>
+    <string name="settings_storage_title">Transaction Storage</string>
+    <string name="settings_storage_desc">Currently storing %1$s locally across all accounts and cards (SQLite WAL indexed for 100k+ rows). Cleaning up removes only old unmatched synced items — manual entries, matched bills, and account totals are never touched.</string>
+    <string name="settings_clean_1y">Clean &gt; 1 Year</string>
+    <string name="settings_clean_2y">Clean &gt; 2 Years</string>
+    <string name="settings_clean_title">Clean Up Old Synced Items?</string>
+    <string name="settings_clean_1y_label">1 year</string>
+    <string name="settings_clean_2y_label">2 years</string>
+    <string name="settings_clean_msg">This permanently removes unmatched SimpleFIN items older than %1$s. Your account balances, manual entries, and items matched to bills/income are kept.</string>
+
+    <!-- Export File Choosers -->
+    <string name="chooser_open_share_sheets">Open or Share with Google Sheets</string>
+    <string name="chooser_open_pdf">Open PDF Report</string>
+    <string name="chooser_share_pdf">Share PDF Report</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_reminders_name" formatted="false">Bill &amp; 0% Promo Reminders</string>
+    <string name="notif_channel_reminders_desc" formatted="false">Local reminders for upcoming unpaid bills and expiring 0% financing promos.</string>
+    <string name="notif_bill_due_single">Bill Due Soon: %1$s</string>
+    <string name="notif_bill_due_multi">%1$d Bills Due Soon (%2$s)</string>
+    <string name="notif_bill_due_item">%1$s (%2$s on %3$s)</string>
+    <string name="notif_promo_due_single">0%% Promo Attention: %1$s</string>
+    <string name="notif_promo_due_multi">%1$d 0%% Promos Need Attention</string>
+    <string name="notif_promo_due_item">%1$s — %2$s: %3$s/mo needed</string>
+
+    <!-- Unified Category Picker -->
+    <string name="picker_cash_savings_investments">Cash, Savings &amp; Investments</string>
+    <string name="picker_cards_and_loans">Cards &amp; Loans</string>
+    <string name="picker_change_category">Change Category</string>
+
+    <!-- Link SimpleFIN Account Dialog -->
+    <string name="link_sfin_title">Link &amp; Merge with SimpleFIN</string>
+    <string name="link_sfin_merging_label">Merging existing entry:</string>
+    <string name="link_sfin_conflict_policy" formatted="false">If details conflict (name, balance, account type), SimpleFIN\'s imported values will be kept. Your linked bills, goals, 0% promos, history, and debt settings (APR, min pay, due day) are preserved, and auto-interest is disabled.</string>
+    <string name="link_sfin_existing_header">Already Imported SimpleFIN Accounts</string>
+    <string name="link_sfin_synced_sub">%1$s • Synced with SimpleFIN</string>
+    <string name="link_sfin_bridge_header">SimpleFIN Bridge Accounts</string>
+    <string name="link_sfin_fetching">Fetching SimpleFIN accounts…</string>
+    <string name="link_sfin_all_listed">All SimpleFIN accounts are already listed above.</string>
+    <string name="link_sfin_none_returned">No accounts returned from SimpleFIN.</string>
+    <string name="link_sfin_unlinked_tag">Unlinked in app</string>
+    <string name="link_sfin_connect_first">Connect SimpleFIN Bridge in the More tab first, or import SimpleFIN accounts to merge with this entry.</string>
+    <string name="link_sfin_confirm">Link &amp; Merge</string>
+    <string name="link_sfin_load_error">Failed to load SimpleFIN accounts</string>
+
+    <!-- SimpleFIN Account Items Dialog -->
+    <string name="items_dialog_disclaimer">Only the account total is used for balances &amp; net worth. Individual items only affect your budget when matched to a bill/income or added as recurring.</string>
+    <string name="items_dialog_search_placeholder">Search merchant or description</string>
+    <string name="items_dialog_empty_filtered">No matching items</string>
+    <string name="items_dialog_empty_all">No individual items yet</string>
+    <string name="items_dialog_empty_sfin_msg">Sync with SimpleFIN to pull recent posted and pending items for this account.</string>
+    <string name="items_dialog_empty_local_msg">Balance updates and logged transactions will appear here.</string>
+    <string name="items_dialog_selected_count">%1$d selected</string>
+    <string name="items_dialog_recurring_count">Recurring (%1$d)</string>
+    <string name="items_dialog_holdings_hint">Holdings are informational — totals use account balance</string>
+    <string name="items_dialog_select_hint">Check items to add as recurring bills or income</string>
+    <string name="items_dialog_undo_title">Undo manual entry?</string>
+    <string name="items_dialog_undo_msg">Remove \"%1$s\" (%2$s) and reverse its effect on your manual balance?</string>
+    <string name="items_dialog_matched_badge">Matched: %1$s%2$s</string>
+    <string name="items_dialog_action_unmatch">Unmatch</string>
+    <string name="items_dialog_action_match">Match to Bill/Income</string>
+    <string name="items_dialog_holding_fallback">Holding</string>
+    <string name="items_dialog_cost_value">Cost %1$s</string>
+    <string name="items_dialog_match_title">Match to Scheduled Item</string>
+    <string name="items_dialog_match_sub">%1$s • %2$s on %3$s</string>
+    <string name="items_dialog_match_placeholder">Filter bills, debt payments, income</string>
+    <string name="items_dialog_match_empty">No scheduled bills or income found within ±35 days. Add it as a recurring item first, then match.</string>
+    <string name="items_dialog_default_sfin_item">SimpleFIN item</string>
+    <string name="items_dialog_type_payment">Payment</string>
+    <string name="items_dialog_type_charge">Charge</string>
+    <string name="items_dialog_type_deposit">Deposit</string>
+
+    <!-- Import Review Dialog -->
+    <string name="review_tab_items">Bills &amp; Income</string>
+    <string name="review_tab_accounts">Accounts</string>
+    <string name="review_tab_debts">Cards &amp; Loans</string>
+    <string name="review_tab_promos" formatted="false">0% Promos</string>
+    <string name="review_tab_goals">Goals</string>
+    <string name="review_title">Review %1$s</string>
+    <string name="review_action_import_count">Import (%1$d)</string>
+    <string name="review_action_update_matching">Update Matching (%1$d)</string>
+    <string name="review_action_keep_both">Keep Both as New</string>
+    <string name="review_action_skip_matching">Skip Matching</string>
+    <string name="review_hint">Check what to import. Tap any row to edit details or fix anything that looks off.</string>
+    <string name="review_untitled_account">(Untitled account)</string>
+    <string name="review_untitled_debt">(Untitled card or loan)</string>
+    <string name="review_untitled_item">(Untitled item)</string>
+    <string name="review_untitled_promo" formatted="false">(Untitled 0% promo)</string>
+    <string name="review_untitled_goal">(Untitled goal)</string>
+    <string name="review_fallback_account">Account</string>
+    <string name="review_fallback_debt">Card / Loan</string>
+    <string name="review_fallback_sfin_account">SimpleFIN Account</string>
+    <string name="review_fallback_sfin_debt">SimpleFIN Card / Loan</string>
+    <string name="review_reclassify_to_debt_sub">Choose any of the 12 account categories. Switching to Cards &amp; Loans moves this row automatically.</string>
+    <string name="review_reclassify_to_bank_sub">Choose any of the 12 account categories. Switching to Cash, Savings &amp; Investments moves this row automatically.</string>
+    <string name="review_conflict_merging">Merging into \"%1$s\" (SimpleFIN values kept)</string>
+    <string name="review_conflict_matches">Matches existing \"%1$s\"</string>
+    <string name="review_conflict_entry_fallback">entry</string>
+    <string name="review_conflict_merge_chip">Merge (SimpleFIN Wins)</string>
+    <string name="review_day_1_31">Day (1-31)</string>
+    <string name="review_every_n_wks">Every N wks</string>
+    <string name="review_every_n_mos">Every N mos</string>
+    <string name="review_every_n_yrs">Every N yrs</string>
+    <string name="review_every_n">Every N</string>
+    <string name="review_merge_target_chip">Merge: %1$s</string>
+    <string name="review_existing_fallback">Existing</string>
+    <string name="review_link_to_existing">Link to Existing…</string>
+    <string name="review_view_items_and_holdings">View Items (%1$d) &amp; Holdings (%2$d)</string>
+    <string name="review_view_items">View Items (%1$d)</string>
+    <string name="review_view_holdings">View Holdings (%1$d)</string>
+    <string name="review_debt_apr_min">APR %1$s • Min %2$s</string>
+    <string name="review_debt_name_required">Card or Loan Name *</string>
+    <string name="review_min_payment_dollars">Minimum Payment ($)</string>
+    <string name="review_promo_meta">%1$s • %2$d mo • ends %3$s</string>
+    <string name="review_promo_parent_required">Parent Card / Debt *</string>
+    <string name="review_promo_name_required">Promo Plan Name *</string>
+    <string name="review_promo_term_mo">Term (mo)</string>
+    <string name="review_promo_end_date_label">Promo End Date (YYYY-MM-DD)</string>
+    <string name="review_promo_create_budget_item">Create a monthly budget item for this promo</string>
+    <string name="review_goal_meta_plan">Saved %1$s • Target %2$s</string>
+    <string name="review_goal_meta_manual">Saved %1$s • Manual goal</string>
+    <string name="review_goal_manual_hint">Turn off for smaller goals tracked manually.</string>
+    <string name="review_goal_target_date_label">Target Date (YYYY-MM-DD)</string>
+    <string name="review_assoc_title">Associate with Existing Account</string>
+    <string name="review_assoc_desc">Choose an existing account or card/loan to merge with \"%1$s\". If information conflicts, the imported SimpleFIN details will be kept while preserving your linked bills, goals, promos, and history.</string>
+    <string name="review_assoc_import_new_title">Import as New Account (Don\'t Merge)</string>
+    <string name="review_assoc_import_new_desc">Keep separate from existing accounts</string>
+    <string name="review_assoc_already_sfin"> • Already SimpleFIN linked</string>
+    <string name="review_assoc_bank_section">Bank, Savings &amp; Investment Accounts</string>
+    <string name="review_assoc_confirm_merge">Associate &amp; Merge</string>
+    <string name="review_assoc_confirm_new">Import as New</string>
+    <string name="review_source_backup">Backup (.bak)</string>
+    <string name="review_summary_backup">Backup v%1$d • Choose entries to add or update</string>
+    <string name="review_source_new_simplefin">New SimpleFIN Accounts</string>
+    <string name="review_source_simplefin_bridge" translatable="false">SimpleFIN Bridge</string>
+    <string name="review_source_selected_simplefin">Selected SimpleFIN Items</string>
+    <string name="review_summary_selected_simplefin">Review %1$s from selected account activity</string>
+    <string name="review_summary_sfin_new">%1$s found</string>
+    <string name="review_summary_sfin_all">%1$s found</string>
+    <string name="review_summary_sfin_recurring"> • %1$s detected</string>
+    <string name="review_summary_sfin_warnings"> • %1$s</string>
+    <string name="review_summary_spreadsheet">%1$s scanned • %2$s found</string>
+
+    <!-- Exported PDF / XLSX / CSV Strings -->
+    <string name="export_sheet_summary">Summary</string>
+    <string name="export_sheet_schedule">Monthly Schedule</string>
+    <string name="export_sheet_paycheck_plan">Paycheck Plan</string>
+    <string name="export_sheet_accounts_goals">Accounts &amp; Goals</string>
+    <string name="export_sheet_budget_rules">Budget Rules</string>
+    <string name="export_sheet_debts_apr">Debts &amp; APR</string>
+    <string name="export_report_title">1337 Budgeting - Monthly Report</string>
+    <string name="export_csv_title">1337 Budgeting - %1$s</string>
+    <string name="export_col_metric">Metric</string>
+    <string name="export_col_amount">Amount</string>
+    <string name="export_metric_total_income">Total Scheduled Income &amp; Paychecks</string>
+    <string name="export_metric_total_expense">Total Scheduled Bills &amp; Debt Payments</string>
+    <string name="export_metric_left_over">Left Over (Income - Bills/Debt)</string>
+    <string name="export_metric_income_received">Income Received</string>
+    <string name="export_metric_bills_paid">Bills &amp; Debt Paid</string>
+    <string name="export_metric_checking_cash">Checking &amp; Cash Balance</string>
+    <string name="export_metric_savings_cd">Savings, Money Market &amp; CD Balance</string>
+    <string name="export_metric_total_cash_savings">Total Cash &amp; Savings</string>
+    <string name="export_metric_investments_hsa">Investments, Retirement &amp; HSA</string>
+    <string name="export_metric_total_assets">Total Assets</string>
+    <string name="export_metric_goals_saved">Total Goals Saved</string>
+    <string name="export_metric_goals_target">Total Goals Target</string>
+    <string name="export_metric_total_debt">Total Active Debt Balance</string>
+    <string name="export_metric_net_worth">Estimated Net Worth (Assets - Debts)</string>
+    <string name="export_metric_est_monthly_interest">Est. Monthly Interest Across All Debts</string>
+    <string name="export_col_date">Date</string>
+    <string name="export_col_title">Title</string>
+    <string name="export_col_item">Item</string>
+    <string name="export_col_type">Type</string>
+    <string name="export_col_category">Category</string>
+    <string name="export_col_status">Status</string>
+    <string name="export_col_linked_account">Linked Account</string>
+    <string name="export_col_linked_debt">Linked Debt</string>
+    <string name="export_col_income">Income</string>
+    <string name="export_col_bill_debt">Bill / Debt</string>
+    <string name="export_row_totals">TOTALS</string>
+    <string name="export_col_paycheck_date">Paycheck Date</string>
+    <string name="export_col_paycheck">Paycheck</string>
+    <string name="export_col_entry_bill_goal">Entry / Bill / Goal</string>
+    <string name="export_col_due_goal_date">Due / Goal Date</string>
+    <string name="export_col_due_date">Due Date</string>
+    <string name="export_col_split">Split</string>
+    <string name="export_col_action_note">Action / Save Note</string>
+    <string name="export_col_action_note_short">Action Note</string>
+    <string name="export_before_first_check">Before 1st Check</string>
+    <string name="export_covered_by_checking">Covered by Checking</string>
+    <string name="export_needs_checking_cushion">Needs Checking Cushion</string>
+    <string name="export_current_checking">Current Checking: %1$s</string>
+    <string name="export_pay_from_checking">Pay from Checking before 1st paycheck</string>
+    <string name="export_gross_paycheck">GROSS PAYCHECK</string>
+    <string name="export_goal_prefix">Goal: %1$s</string>
+    <string name="export_priority_debt_prefix">Priority Debt: %1$s</string>
+    <string name="export_debt_prefix">Debt: %1$s</string>
+    <string name="export_leftover_breathing">LEFTOVER (BREATHING ROOM)</string>
+    <string name="export_save_aside_summary">Save aside bills: %1$s • Cap %2$d%%</string>
+    <string name="export_col_account">Account</string>
+    <string name="export_col_account_name">Account Name</string>
+    <string name="export_col_current_balance">Current Balance</string>
+    <string name="export_col_available_balance">Available Balance</string>
+    <string name="export_col_notes">Notes</string>
+    <string name="export_row_total_assets">TOTAL ASSETS</string>
+    <string name="export_col_savings_goal">Savings Goal</string>
+    <string name="export_col_target_date">Target Date</string>
+    <string name="export_col_target_amount">Target Amount</string>
+    <string name="export_col_target">Target</string>
+    <string name="export_col_saved">Saved</string>
+    <string name="export_col_remaining">Remaining</string>
+    <string name="export_col_checks_left">Checks Left</string>
+    <string name="export_col_checks">Checks</string>
+    <string name="export_col_suggested_per_check">Suggested / Check</string>
+    <string name="export_col_per_check">Per Check</string>
+    <string name="export_col_linked_savings_account">Linked Savings Account</string>
+    <string name="export_col_frequency">Frequency</string>
+    <string name="export_col_schedule">Schedule</string>
+    <string name="export_col_paycheck_split">Paycheck Split</string>
+    <string name="export_col_auto_adjust_debt">Auto-Adjust Debt</string>
+    <string name="export_col_active">Active</string>
+    <string name="export_col_debt_name">Debt Name</string>
+    <string name="export_col_debt_type">Debt Type</string>
+    <string name="export_col_original_balance">Original Balance</string>
+    <string name="export_col_apr">APR</string>
+    <string name="export_col_apr_percent" formatted="false">APR %</string>
+    <string name="export_col_est_monthly_interest">Est. Monthly Interest</string>
+    <string name="export_col_mo_interest">Mo. Interest</string>
+    <string name="export_col_min_payment">Minimum Payment</string>
+    <string name="export_col_auto_monthly_interest">Auto Monthly Interest</string>
+    <string name="export_col_auto_interest">Auto Int.</string>
+    <string name="export_col_interest_day">Interest Day</string>
+    <string name="export_col_linked_recurring_items">Linked Recurring Items</string>
+    <string name="export_col_linked_item">Linked Item</string>
+    <string name="export_col_card_parent_debt">Card / Parent Debt</string>
+    <string name="export_col_card">Card</string>
+    <string name="export_col_special_financing_promo" formatted="false">Special Financing Promo</string>
+    <string name="export_col_promo_plan">Promo Plan</string>
+    <string name="export_col_promo_name">Promo Name</string>
+    <string name="export_col_promo_balance">Promo Balance</string>
+    <string name="export_col_original_promo">Original Promo</string>
+    <string name="export_col_promo_apr">Promo APR</string>
+    <string name="export_col_term_months">Term (Months)</string>
+    <string name="export_col_start_date">Start Date</string>
+    <string name="export_col_promo_end_date">Promo End Date</string>
+    <string name="export_col_payoff_by">Payoff By</string>
+    <string name="export_col_required_mo">Required / Mo</string>
+    <string name="export_col_scheduled_mo">Scheduled Monthly</string>
+    <string name="export_section_special_financing" formatted="false">Special Financing (0% APR Promos)</string>
+    <string name="export_section_accounts">Accounts</string>
+    <string name="export_section_savings_goals">Savings Goals</string>
+    <string name="export_section_debts_apr">Debts &amp; APR</string>
+
+    <string name="pdf_calendar_title">%1$s — Calendar View</string>
+    <string name="pdf_details_title">1337 Budgeting — %1$s Details</string>
+    <string name="pdf_summary_income">INCOME</string>
+    <string name="pdf_summary_bills_debts">BILLS &amp; DEBTS</string>
+    <string name="pdf_summary_left_over">LEFT OVER</string>
+    <string name="pdf_footer_legend">Generated by 1337 Budgeting  •  Green = Income/Paychecks  •  Red = Bills/Debts  •  ✓ = Paid/Received</string>
+    <string name="pdf_section_accounts">Accounts (%1$s)</string>
+    <string name="pdf_section_paycheck_plan">Paycheck Plan (%1$s)</string>
+    <string name="pdf_leftover_value">Leftover: %1$s</string>
+    <string name="pdf_section_savings_goals">Savings Goals (%1$d)</string>
+    <string name="pdf_section_itemized_schedule">Itemized Schedule (%1$s)</string>
+    <string name="pdf_empty_schedule">No scheduled bills or income for this month.</string>
+    <string name="pdf_section_cards_loans">Cards &amp; Loans (%1$s)</string>
+    <string name="pdf_empty_debts">No cards or loans recorded.</string>
+
+    <!-- ViewModel Snackbars & Summaries -->
+    <string name="msg_theme_changed">Theme: %1$s</string>
+    <string name="msg_automation_interest_added">%1$s added</string>
+    <string name="msg_automation_payments_applied">%1$s applied</string>
+    <string name="msg_account_added">Added %1$s account \"%2$s\"</string>
+    <string name="msg_account_updated">Updated \"%1$s\"</string>
+    <string name="msg_account_deleted">Deleted account \"%1$s\"</string>
+    <string name="msg_account_balance_set">%1$s set to %2$s</string>
+    <string name="msg_account_adjusted">%1$s: %2$s</string>
+    <string name="msg_account_transferred">Transferred %1$s to %2$s</string>
+    <string name="msg_moved_to_category">Moved \"%1$s\" to %2$s</string>
+    <string name="msg_undid_manual_tx">Undid manual transaction</string>
+    <string name="msg_cannot_delete_sfin">Synced SimpleFIN items cannot be deleted</string>
+    <string name="msg_undid_manual_entry">Undid manual entry &amp; restored balance</string>
+    <string name="msg_undid_goal_contrib">Undid goal contribution</string>
+    <string name="msg_goal_added">Added goal \"%1$s\"</string>
+    <string name="msg_goal_updated">Updated goal \"%1$s\"</string>
+    <string name="msg_goal_deleted">Deleted goal \"%1$s\"</string>
+    <string name="msg_goal_saved_amt">Saved %1$s on %2$s</string>
+    <string name="msg_goal_withdrew_amt">Withdrew %1$s on %2$s</string>
+    <string name="msg_goal_paycheck_saved">Saved %1$s toward %2$s</string>
+    <string name="msg_goal_paycheck_undone">Undid paycheck savings for %1$s</string>
+    <string name="msg_item_added">Added \"%1$s\"</string>
+    <string name="msg_item_updated">Updated \"%1$s\"</string>
+    <string name="msg_item_resumed">Resumed \"%1$s\"</string>
+    <string name="msg_item_paused">Paused \"%1$s\"</string>
+    <string name="msg_item_deleted">Deleted \"%1$s\"</string>
+    <string name="msg_selected_zero_amount">Selected items had zero amount</string>
+    <string name="msg_matched_to_item">Matched to \"%1$s\" (%2$s)</string>
+    <string name="msg_unmatched_tx">Unmatched transaction from scheduled item</string>
+    <string name="msg_occ_moved_to">moved to %1$s</string>
+    <string name="msg_occ_deducted_promo" formatted="false">deducted from 0% promo &amp; card</string>
+    <string name="msg_occ_deducted_debt">deducted from linked debt</string>
+    <string name="msg_occ_restored_promo" formatted="false">restored 0% promo &amp; card</string>
+    <string name="msg_occ_restored_debt">restored linked debt</string>
+    <string name="msg_occ_added_account">added to account</string>
+    <string name="msg_occ_deducted_account">deducted from account</string>
+    <string name="msg_occ_reversed_account">reversed account balance</string>
+    <string name="msg_occ_marked_received">Marked received</string>
+    <string name="msg_occ_marked_paid">Marked paid</string>
+    <string name="msg_occ_updated_date">Updated date</string>
+    <string name="msg_occ_marked_pending">Marked pending</string>
+    <string name="msg_delayed_to_check">Delayed \"%1$s\" to %2$s paycheck</string>
+    <string name="msg_delayed_no_check">No upcoming paycheck found — delayed \"%1$s\" to %2$s</string>
+    <string name="msg_delayed_past_due_to_check">Delayed %1$s to %2$s paycheck</string>
+    <string name="msg_delayed_past_due_fallback">Delayed %1$s forward by 7 days</string>
+    <string name="msg_reset_schedule">Reset \"%1$s\" back to %2$s</string>
+    <string name="msg_skipped_item">Skipped \"%1$s\" on %2$s</string>
+    <string name="msg_restored_item">Restored \"%1$s\" on %2$s</string>
+    <string name="msg_debt_added">Added %1$s \"%2$s\"</string>
+    <string name="msg_debt_removed">Removed \"%1$s\"</string>
+    <string name="msg_priority_marked">Marked \"%1$s\" as Priority #%2$d</string>
+    <string name="msg_priority_removed">Removed priority status from \"%1$s\"</string>
+    <string name="msg_priority_moved">\"%1$s\" is now Priority #%2$d</string>
+    <string name="msg_priority_paid_extra">Paid %1$s extra toward %2$s</string>
+    <string name="msg_priority_undid_extra">Undid extra priority payoff for %1$s</string>
+    <string name="msg_promo_removed_zero">Removed $0.00 0%% promo \"%1$s\"</string>
+    <string name="msg_promo_must_be_positive">Promo balance must be above $0.00</string>
+    <string name="msg_promo_added">Added 0%% promo \"%1$s\"%2$s</string>
+    <string name="msg_promo_updated">Updated 0%% promo \"%1$s\"%2$s</string>
+    <string name="msg_promo_scheduled_suffix"> &amp; scheduled monthly payoff</string>
+    <string name="msg_promo_deleted">Deleted 0%% promo \"%1$s\"</string>
+    <string name="msg_promo_paid_off">Paid off and removed 0%% promo \"%1$s\"</string>
+    <string name="msg_promo_applied">Applied %1$s toward \"%2$s\"</string>
+    <string name="msg_debt_payment_recorded">Recorded %1$s payment on %2$s</string>
+    <string name="msg_debt_charge_logged">Logged %1$s charge on %2$s</string>
+    <string name="msg_debt_interest_sfin">%1$s is synced with SimpleFIN — balance updates automatically via API</string>
+    <string name="msg_debt_interest_added">Added %1$s monthly interest to %2$s</string>
+    <string name="msg_debt_interest_none">No interest to apply (APR, standard balance, or balance is 0)</string>
+    <string name="msg_item_updated_to">Updated \"%1$s\" to %2$s</string>
+    <string name="msg_import_no_rows">No recognizable rows found in \"%1$s\"</string>
+    <string name="msg_import_parse_error">Could not parse spreadsheet: %1$s</string>
+    <string name="msg_import_unsupported_format">Unsupported format</string>
+    <string name="msg_backup_empty">Backup file contains no entries to import</string>
+    <string name="msg_added_recurring_to_tab">Added %1$s to Bills &amp; Income tab</string>
+    <string name="msg_import_nothing">Nothing was imported</string>
+    <string name="msg_import_done">Imported %1$s</string>
+    <string name="msg_import_done_updated">Imported %1$s (%2$d updated)</string>
+    <string name="msg_sfin_connected_empty">Connected SimpleFIN, but no accounts were returned yet</string>
+    <string name="msg_sfin_connected_review">Connected SimpleFIN — review accounts to import</string>
+    <string name="msg_sfin_connect_failed">SimpleFIN connection failed</string>
+    <string name="msg_sfin_not_connected">SimpleFIN is not connected</string>
+    <string name="msg_sfin_not_available">SimpleFIN is not available</string>
+    <string name="msg_sfin_sync_failed">SimpleFIN sync failed</string>
+    <string name="msg_sfin_synced_none">Synced with SimpleFIN (no linked accounts found yet)</string>
+    <string name="msg_sfin_synced_parts">Synced %1$s</string>
+    <string name="msg_sfin_synced_matched">%1$s matched</string>
+    <string name="msg_sfin_synced_available">%1$s available</string>
+    <string name="msg_sfin_no_new_all_linked">No new SimpleFIN accounts found (all %1$s already linked)</string>
+    <string name="msg_sfin_no_accounts_returned">No accounts returned from SimpleFIN</string>
+    <string name="msg_sfin_check_new_failed">Failed to check for new SimpleFIN accounts</string>
+    <string name="msg_sfin_fetch_failed">Failed to fetch SimpleFIN accounts</string>
+    <string name="msg_sfin_merged_into">Merged into \"%1$s\" (SimpleFIN values kept)</string>
+    <string name="msg_sfin_merge_failed">Failed to merge accounts</string>
+    <string name="msg_sfin_linked_merged">Linked &amp; merged with \"%1$s\"</string>
+    <string name="msg_sfin_linked_merged_imported">Linked &amp; merged with \"%1$s\" (%2$s imported)</string>
+    <string name="msg_sfin_link_failed">Failed to link SimpleFIN account</string>
+    <string name="msg_sfin_disconnected">Disconnected SimpleFIN (local accounts &amp; history kept)</string>
+    <string name="msg_bill_reminders_on">Bill due reminders enabled</string>
+    <string name="msg_bill_reminders_off">Bill due reminders turned off</string>
+    <string name="msg_app_lock_on">Device App Lock enabled</string>
+    <string name="msg_app_lock_off">Device App Lock disabled</string>
+    <string name="msg_pruned_items">Cleaned up %1$s</string>
+    <string name="msg_pruned_none">No old unmatched synced items found to clean up</string>
+    <string name="msg_restored_empty">Restored empty backup</string>
+    <string name="msg_restored_parts">Restored %1$s</string>
+    <string name="msg_notif_permission_denied">Notification permission denied — reminders remain off</string>
+    <string name="msg_saved_xlsx">Saved Excel / Google Sheets workbook (.xlsx)</string>
+    <string name="msg_save_xlsx_failed">Couldn\'t save workbook: %1$s</string>
+    <string name="msg_saved_csv">Saved CSV spreadsheet</string>
+    <string name="msg_save_csv_failed">Couldn\'t save CSV: %1$s</string>
+    <string name="msg_saved_pdf">Saved Calendar PDF report</string>
+    <string name="msg_save_pdf_failed">Couldn\'t save PDF: %1$s</string>
+    <string name="msg_saved_bak">Saved backup file (.bak)</string>
+    <string name="msg_save_bak_failed">Couldn\'t save backup: %1$s</string>
+    <string name="msg_open_bak_failed">That backup file couldn\'t be read: %1$s</string>
+    <string name="msg_open_spreadsheet_failed">Couldn\'t open spreadsheet: %1$s</string>
+    <string name="msg_share_failed">Share failed: %1$s</string>
+    <string name="msg_export_failed">Export failed: %1$s</string>
+    <string name="msg_pdf_export_failed">PDF export failed: %1$s</string>
+    <string name="msg_setup_screen_lock_first">Set up a phone PIN, pattern, or biometric in Android Settings first</string>
+    <string name="err_empty_file">Selected file is empty.</string>
+    <string name="err_no_readable_sheets">No readable sheets or rows found in file.</string>
+    <string name="err_unsupported_backup_version">Unsupported backup version: %1$d</string>
+    <string name="err_sfin_empty_token">Setup token is empty</string>
+    <string name="err_sfin_invalid_token">Invalid SimpleFIN Setup Token (decoded URL must start with https://)</string>
+    <string name="err_sfin_https_required">Access URL must use HTTPS</string>
+    <string name="err_sfin_missing_creds">Access URL is missing embedded credentials</string>
+    <string name="err_sfin_enter_token">Enter a SimpleFIN Setup Token or Access URL</string>
+    <string name="err_sfin_token_used">This setup token was already used or expired. Create a fresh Setup Token in SimpleFIN Bridge.</string>
+    <string name="err_sfin_connect_http">Could not connect to SimpleFIN (HTTP %1$d)</string>
+    <string name="err_sfin_connect_http_body">Could not connect to SimpleFIN (HTTP %1$d): %2$s</string>
+    <string name="err_sfin_rejected_http">SimpleFIN rejected your connection (HTTP %1$d). Reconnect with a new Setup Token.</string>
+    <string name="err_sfin_subscription_required">SimpleFIN Bridge subscription required (HTTP 402). Check your SimpleFIN Bridge account.</string>
+    <string name="err_sfin_sync_http">SimpleFIN sync failed (HTTP %1$d)</string>
+
+    <!-- Additional extracted UI & export keys -->
+    <string name="cal_badge_save_for_goal">Save for Goal</string>
+    <string name="acct_metric_invested_hsa">Invested &amp; HSA</string>
+    <string name="promo_default_payment_note">0%% Promo payment: %1$s</string>
+    <string name="debt_manual_payment_note">Manual payment</string>
+    <string name="debt_new_charge_note">New charge</string>
+    <string name="debt_promo_category" formatted="false">0% Promo</string>
+    <string name="debt_promo_item_title" translatable="false">%1$s — %2$s</string>
+    <string name="debt_sfin_not_configured">SimpleFIN not configured</string>
+    <string name="item_schedule_one_time_paren">One-Time (%1$s)</string>
+    <string name="item_schedule_weekly_paren">%1$s (%2$s)</string>
+    <string name="item_schedule_monthly_paren">%1$s (Day %2$d)</string>
+    <string name="item_schedule_yearly_paren">%1$s (%2$s %3$d)</string>
+    <string name="review_avail_short">Avail %1$s</string>
+    <string name="msg_sfin_no_accounts_returned_alt">No SimpleFIN accounts returned</string>
+    <string name="msg_io_open_output_failed">Unable to open output stream</string>
+    <string name="msg_io_read_file_failed">Unable to read selected file</string>
+    <string name="msg_io_read_spreadsheet_failed">Unable to read selected spreadsheet</string>
+    <string name="msg_unknown_error">Unknown error</string>
+    <string name="export_col_balance">Balance</string>
+    <string name="export_col_card_loan">Card / Loan</string>
+    <string name="export_col_term_months_csv">Term Months</string>
+    <string name="export_col_required_monthly_csv">Required Monthly</string>
+    <string name="export_col_est_monthly_interest_csv">Est Monthly Interest</string>
+    <string name="export_col_auto_interest_csv">Auto Interest</string>
+    <string name="export_sheet_promo_inline">%1$d-Mo 0%% Promo</string>
+    <string name="export_section_special_financing_csv" formatted="false">Special Financing (0% Promos)</string>
+    <string name="export_section_paycheck_plan">Paycheck Plan</string>
+    <string name="export_col_entry_bill_goal_csv">Bill / Goal</string>
+    <string name="cd_search_toggle">Search</string>
+    <string name="debt_priority_short">Priority</string>
 </resources>

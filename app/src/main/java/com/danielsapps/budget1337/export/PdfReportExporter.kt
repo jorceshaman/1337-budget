@@ -1,11 +1,17 @@
 package com.danielsapps.budget1337.export
 
+import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.text.TextUtils
+import com.danielsapps.budget1337.R
 import com.danielsapps.budget1337.data.local.BankAccountEntity
 import com.danielsapps.budget1337.data.local.BudgetItemEntity
 import com.danielsapps.budget1337.data.local.DebtEntity
@@ -14,10 +20,13 @@ import com.danielsapps.budget1337.domain.DebtInterestEngine
 import com.danielsapps.budget1337.domain.Formatters
 import com.danielsapps.budget1337.domain.MonthlyPaycheckPlan
 import com.danielsapps.budget1337.domain.ScheduledOccurrence
+import com.danielsapps.budget1337.ui.i18n.pluralString
 import java.io.ByteArrayOutputStream
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.format.TextStyle
+import java.util.Locale
 import kotlin.math.ceil
 
 /**
@@ -25,6 +34,9 @@ import kotlin.math.ceil
  * - Page 1 (Landscape): Monthly Calendar View with color-coded Income/Payroll & Bills/Debt items.
  * - Page 2+ (Portrait): Paycheck Allocation Plan (with split bills & "Save for" notes),
  *   Checking & Savings Accounts, Savings Goals, Itemized Schedule, and Debts & APR Overview.
+ *
+ * Uses [TextPaint] + [StaticLayout.Builder] for single-line rendering so RTL (Arabic, Hebrew,
+ * Persian, Urdu), Indic, CJK, and Thai scripts shape cleanly without clipping or crashes.
  */
 object PdfReportExporter {
 
@@ -46,6 +58,38 @@ object PdfReportExporter {
     private val colorGridLine = Color.rgb(203, 213, 225)
     private val colorHeaderBg = Color.rgb(241, 245, 249)
 
+    private fun s(context: Context?, resId: Int, fallback: String, vararg args: Any): String {
+        if (context == null) {
+            return if (args.isEmpty()) fallback else String.format(Locale.US, fallback, *args)
+        }
+        return if (args.isEmpty()) context.getString(resId) else context.getString(resId, *args)
+    }
+
+    private fun drawSingleLineText(
+        canvas: Canvas,
+        text: String,
+        x: Float,
+        baselineY: Float,
+        maxWidth: Float,
+        paint: TextPaint,
+        alignment: Layout.Alignment = Layout.Alignment.ALIGN_NORMAL
+    ) {
+        val safeWidth = maxWidth.toInt().coerceAtLeast(1)
+        val safeText = text.replace('\n', ' ')
+        val layout = StaticLayout.Builder
+            .obtain(safeText, 0, safeText.length, paint, safeWidth)
+            .setAlignment(alignment)
+            .setIncludePad(false)
+            .setMaxLines(1)
+            .setEllipsize(TextUtils.TruncateAt.END)
+            .build()
+        val lineBaseline = layout.getLineBaseline(0).toFloat()
+        canvas.save()
+        canvas.translate(x, baselineY - lineBaseline)
+        layout.draw(canvas)
+        canvas.restore()
+    }
+
     fun exportMonthlyPdf(
         yearMonth: YearMonth,
         occurrences: List<ScheduledOccurrence>,
@@ -53,12 +97,13 @@ object PdfReportExporter {
         debts: List<DebtEntity>,
         accounts: List<BankAccountEntity> = emptyList(),
         paycheckPlan: MonthlyPaycheckPlan? = null,
-        debtPromos: List<DebtPromoEntity> = emptyList()
+        debtPromos: List<DebtPromoEntity> = emptyList(),
+        context: Context? = null
     ): ByteArray {
         val document = PdfDocument()
         try {
-            drawCalendarPage(document, yearMonth, occurrences)
-            drawDetailsAndDebtsPages(document, yearMonth, occurrences, items, debts, accounts, paycheckPlan, debtPromos)
+            drawCalendarPage(document, yearMonth, occurrences, context)
+            drawDetailsAndDebtsPages(document, yearMonth, occurrences, items, debts, accounts, paycheckPlan, debtPromos, context)
 
             val output = ByteArrayOutputStream()
             document.writeTo(output)
@@ -71,7 +116,8 @@ object PdfReportExporter {
     private fun drawCalendarPage(
         document: PdfDocument,
         yearMonth: YearMonth,
-        occurrences: List<ScheduledOccurrence>
+        occurrences: List<ScheduledOccurrence>,
+        context: Context?
     ) {
         val pageInfo = PdfDocument.PageInfo.Builder(LANDSCAPE_WIDTH, LANDSCAPE_HEIGHT, 1).create()
         val page = document.startPage(pageInfo)
@@ -80,21 +126,21 @@ object PdfReportExporter {
         val margin = 28f
         val contentWidth = LANDSCAPE_WIDTH - margin * 2
 
-        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = colorSlateDark
             textSize = 18f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        val subtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val subtitlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = colorPrimary
             textSize = 12f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        val summaryLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val summaryLabelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = colorSlateMuted
             textSize = 9.5f
         }
-        val summaryValPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val summaryValPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = 11.5f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
@@ -105,29 +151,57 @@ object PdfReportExporter {
         drawBrandBadge(canvas, margin, badgeTop, badgeSize)
 
         val headerTextX = margin + badgeSize + 10f
-        canvas.drawText("1337 Budgeting", headerTextX, margin + 13f, subtitlePaint)
-        canvas.drawText(
-            "${Formatters.formatYearMonth(yearMonth)} — Calendar View",
-            headerTextX,
-            margin + 33f,
-            titlePaint
-        )
-
         val totalIncome = occurrences.filter { it.item.kind.isIncome }.sumOf { it.amountCents }
         val totalExpense = occurrences.filter { it.item.kind.isExpense }.sumOf { it.amountCents }
         val netCents = totalIncome - totalExpense
 
-        // Summary pills on top-right
         val cardGap = 8f
         val cardsStartX = LANDSCAPE_WIDTH - margin - (SUMMARY_CARD_WIDTH * 3 + cardGap * 2)
+        val maxHeaderTextWidth = (cardsStartX - headerTextX - 10f).coerceAtLeast(100f)
+
+        drawSingleLineText(
+            canvas,
+            s(context, R.string.app_name, "1337 Budgeting"),
+            headerTextX,
+            margin + 13f,
+            maxHeaderTextWidth,
+            subtitlePaint
+        )
+        drawSingleLineText(
+            canvas,
+            s(context, R.string.pdf_calendar_title, "%1\$s — Calendar View", Formatters.formatYearMonth(yearMonth)),
+            headerTextX,
+            margin + 33f,
+            maxHeaderTextWidth,
+            titlePaint
+        )
+
         val cardTop = margin + 2f
-        drawSummaryBox(canvas, cardsStartX, cardTop, "INCOME", Formatters.formatCents(totalIncome), colorIncome, summaryLabelPaint, summaryValPaint)
-        drawSummaryBox(canvas, cardsStartX + SUMMARY_CARD_WIDTH + cardGap, cardTop, "BILLS & DEBTS", Formatters.formatCents(totalExpense), colorExpense, summaryLabelPaint, summaryValPaint)
+        drawSummaryBox(
+            canvas,
+            cardsStartX,
+            cardTop,
+            s(context, R.string.pdf_summary_income, "INCOME"),
+            Formatters.formatCents(totalIncome),
+            colorIncome,
+            summaryLabelPaint,
+            summaryValPaint
+        )
+        drawSummaryBox(
+            canvas,
+            cardsStartX + SUMMARY_CARD_WIDTH + cardGap,
+            cardTop,
+            s(context, R.string.pdf_summary_bills_debts, "BILLS & DEBTS"),
+            Formatters.formatCents(totalExpense),
+            colorExpense,
+            summaryLabelPaint,
+            summaryValPaint
+        )
         drawSummaryBox(
             canvas,
             cardsStartX + (SUMMARY_CARD_WIDTH + cardGap) * 2,
             cardTop,
-            "LEFT OVER",
+            s(context, R.string.pdf_summary_left_over, "LEFT OVER"),
             Formatters.formatSignedCents(netCents),
             if (netCents >= 0) colorIncome else colorExpense,
             summaryLabelPaint,
@@ -148,16 +222,32 @@ object PdfReportExporter {
         val headerBgPaint = Paint().apply { color = colorHeaderBg }
         canvas.drawRect(margin, gridTop, margin + contentWidth, gridTop + dayHeaderHeight, headerBgPaint)
 
-        val dayHeaderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val dayHeaderPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = colorSlateDark
             textSize = 9.5f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
         }
-        val dayNames = listOf("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
-        dayNames.forEachIndexed { i, label ->
-            val cx = margin + i * colWidth + colWidth / 2f
-            canvas.drawText(label, cx, gridTop + 13.5f, dayHeaderPaint)
+        val locale = Locale.getDefault()
+        val orderedDays = listOf(
+            DayOfWeek.SUNDAY,
+            DayOfWeek.MONDAY,
+            DayOfWeek.TUESDAY,
+            DayOfWeek.WEDNESDAY,
+            DayOfWeek.THURSDAY,
+            DayOfWeek.FRIDAY,
+            DayOfWeek.SATURDAY
+        )
+        orderedDays.forEachIndexed { i, dow ->
+            val label = dow.getDisplayName(TextStyle.SHORT, locale).uppercase(locale)
+            drawSingleLineText(
+                canvas,
+                label,
+                margin + i * colWidth + 2f,
+                gridTop + 13.5f,
+                colWidth - 4f,
+                dayHeaderPaint,
+                Layout.Alignment.ALIGN_CENTER
+            )
         }
 
         val gridLinePaint = Paint().apply {
@@ -165,12 +255,12 @@ object PdfReportExporter {
             strokeWidth = 0.8f
             style = Paint.Style.STROKE
         }
-        val dayNumPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val dayNumPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = colorSlateDark
             textSize = 9.5f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        val itemTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val itemTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = 7.4f
         }
         val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -196,7 +286,7 @@ object PdfReportExporter {
                     canvas.drawRect(left, top, right, bottom, outOfMonthPaint)
                 } else {
                     val date = LocalDate.of(yearMonth.year, yearMonth.month, dayNum)
-                    canvas.drawText(dayNum.toString(), left + 4f, top + 11f, dayNumPaint)
+                    drawSingleLineText(canvas, dayNum.toString(), left + 4f, top + 11f, colWidth - 8f, dayNumPaint)
 
                     val dayItems = byDate[date].orEmpty()
                     val pillHeight = 11.5f
@@ -212,18 +302,20 @@ object PdfReportExporter {
                         itemTextPaint.color = if (occ.item.kind.isIncome) colorIncome else colorExpense
                         val checkPrefix = if (occ.isCompleted) "✓ " else ""
                         val amt = Formatters.formatCents(occ.amountCents)
-                        val label = truncateText("$checkPrefix${occ.item.title} $amt", itemTextPaint, colWidth - 9f)
-                        canvas.drawText(label, left + 4.5f, pillTop + 8.5f, itemTextPaint)
+                        drawSingleLineText(
+                            canvas,
+                            "$checkPrefix${occ.item.title} $amt",
+                            left + 4.5f,
+                            pillTop + 8.5f,
+                            colWidth - 9f,
+                            itemTextPaint
+                        )
                     }
 
                     if (dayItems.size > maxPills) {
                         itemTextPaint.color = colorSlateMuted
-                        canvas.drawText(
-                            "+${dayItems.size - maxPills} more",
-                            left + 4.5f,
-                            bottom - 3f,
-                            itemTextPaint
-                        )
+                        val moreLabel = s(context, R.string.label_more_count, "+%1\$d more", dayItems.size - maxPills)
+                        drawSingleLineText(canvas, moreLabel, left + 4.5f, bottom - 3f, colWidth - 9f, itemTextPaint)
                     }
                 }
                 canvas.drawRect(left, top, right, bottom, gridLinePaint)
@@ -231,14 +323,20 @@ object PdfReportExporter {
         }
         canvas.drawRect(margin, gridTop, margin + contentWidth, bodyTop + rows * rowHeight, gridLinePaint)
 
-        val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val footerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = colorSlateMuted
             textSize = 8f
         }
-        canvas.drawText(
-            "Generated by 1337 Budgeting  •  Green = Income/Paychecks  •  Red = Bills/Debts  •  ✓ = Paid/Received",
+        drawSingleLineText(
+            canvas,
+            s(
+                context,
+                R.string.pdf_footer_legend,
+                "Generated by 1337 Budgeting  •  Green = Income/Paychecks  •  Red = Bills/Debts  •  ✓ = Paid/Received"
+            ),
             margin,
             LANDSCAPE_HEIGHT - 12f,
+            contentWidth,
             footerPaint
         )
 
@@ -274,8 +372,8 @@ object PdfReportExporter {
         label: String,
         value: String,
         valueColor: Int,
-        labelPaint: Paint,
-        valuePaint: Paint
+        labelPaint: TextPaint,
+        valuePaint: TextPaint
     ) {
         val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colorHeaderBg }
         val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -286,9 +384,9 @@ object PdfReportExporter {
         val rect = RectF(x, y, x + SUMMARY_CARD_WIDTH, y + SUMMARY_CARD_HEIGHT)
         canvas.drawRoundRect(rect, 5f, 5f, bg)
         canvas.drawRoundRect(rect, 5f, 5f, border)
-        canvas.drawText(label, x + 7f, y + 13f, labelPaint)
+        drawSingleLineText(canvas, label, x + 7f, y + 13f, SUMMARY_CARD_WIDTH - 14f, labelPaint)
         valuePaint.color = valueColor
-        canvas.drawText(value, x + 7f, y + 29f, valuePaint)
+        drawSingleLineText(canvas, value, x + 7f, y + 29f, SUMMARY_CARD_WIDTH - 14f, valuePaint)
     }
 
     private fun drawDetailsAndDebtsPages(
@@ -299,7 +397,8 @@ object PdfReportExporter {
         debts: List<DebtEntity>,
         accounts: List<BankAccountEntity>,
         paycheckPlan: MonthlyPaycheckPlan?,
-        debtPromos: List<DebtPromoEntity>
+        debtPromos: List<DebtPromoEntity>,
+        context: Context?
     ) {
         val margin = 32f
         val contentWidth = PORTRAIT_WIDTH - margin * 2
@@ -312,22 +411,22 @@ object PdfReportExporter {
         var canvas = page.canvas
         var y = margin
 
-        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val headerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = colorSlateDark
             textSize = 15f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        val sectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val sectionPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = colorPrimary
             textSize = 11.5f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        val colHeadPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val colHeadPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = colorSlateDark
             textSize = 8.5f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        val rowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val rowPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = colorSlateDark
             textSize = 8.5f
         }
@@ -348,44 +447,58 @@ object PdfReportExporter {
         }
 
         drawBrandBadge(canvas, margin, y - 3f, 22f)
-        canvas.drawText("1337 Budgeting — ${Formatters.formatYearMonth(yearMonth)} Details", margin + 30f, y + 14f, headerPaint)
+        drawSingleLineText(
+            canvas,
+            s(context, R.string.pdf_details_title, "1337 Budgeting — %1\$s Details", Formatters.formatYearMonth(yearMonth)),
+            margin + 30f,
+            y + 14f,
+            contentWidth - 30f,
+            headerPaint
+        )
         y += 30f
 
         // Section 1: Accounts
         if (accounts.isNotEmpty()) {
             ensureSpace(46f)
-            canvas.drawText("Accounts (${Formatters.pluralize(accounts.size, "account")})", margin, y, sectionPaint)
+            val accCount = if (context != null) {
+                pluralString(context, accounts.size, R.string.count_account_one, R.string.count_account_other)
+            } else {
+                Formatters.pluralize(accounts.size, "account")
+            }
+            drawSingleLineText(canvas, s(context, R.string.pdf_section_accounts, "Accounts (%1\$s)", accCount), margin, y, contentWidth, sectionPaint)
             y += 14f
 
             val aType = margin + 220f
             val aBal = PORTRAIT_WIDTH - margin
             canvas.drawRect(margin, y - 10f, margin + contentWidth, y + 5f, bgHeader)
-            canvas.drawText("Account Name", margin + 2f, y, colHeadPaint)
-            canvas.drawText("Type", aType, y, colHeadPaint)
-            colHeadPaint.textAlign = Paint.Align.RIGHT
-            canvas.drawText("Current Balance", aBal - 2f, y, colHeadPaint)
-            colHeadPaint.textAlign = Paint.Align.LEFT
+            drawSingleLineText(canvas, s(context, R.string.export_col_account_name, "Account Name"), margin + 2f, y, 212f, colHeadPaint)
+            drawSingleLineText(canvas, s(context, R.string.export_col_type, "Type"), aType, y, 160f, colHeadPaint)
+            drawSingleLineText(canvas, s(context, R.string.export_col_current_balance, "Current Balance"), aType + 160f, y, aBal - aType - 162f, colHeadPaint, Layout.Alignment.ALIGN_OPPOSITE)
             y += 14f
 
             for (acc in accounts) {
                 ensureSpace(16f)
                 rowPaint.color = colorSlateDark
-                canvas.drawText(truncateText(acc.name, rowPaint, 210f), margin + 2f, y, rowPaint)
-                canvas.drawText(acc.type.displayName, aType, y, rowPaint)
+                drawSingleLineText(canvas, acc.name, margin + 2f, y, 210f, rowPaint)
+                val typeName = context?.let { acc.type.localizedName(it) } ?: acc.type.displayName
+                drawSingleLineText(canvas, typeName, aType, y, 160f, rowPaint)
                 rowPaint.color = if (acc.balanceCents >= 0L) colorIncome else colorExpense
-                rowPaint.textAlign = Paint.Align.RIGHT
-                canvas.drawText(Formatters.formatCents(acc.balanceCents), aBal - 2f, y, rowPaint)
-                rowPaint.textAlign = Paint.Align.LEFT
+                drawSingleLineText(canvas, Formatters.formatCents(acc.balanceCents), aType + 160f, y, aBal - aType - 162f, rowPaint, Layout.Alignment.ALIGN_OPPOSITE)
                 canvas.drawLine(margin, y + 4f, margin + contentWidth, y + 4f, linePaint)
                 y += 15f
             }
             y += 12f
         }
 
-        // Section 2: Paycheck Allocation Plan (Bills + Split Parts + Goal Savings)
+        // Section 2: Paycheck Allocation Plan
         if (paycheckPlan != null && paycheckPlan.buckets.isNotEmpty()) {
             ensureSpace(50f)
-            canvas.drawText("Paycheck Plan (${Formatters.pluralize(paycheckPlan.buckets.size, "paycheck")})", margin, y, sectionPaint)
+            val checkCount = if (context != null) {
+                pluralString(context, paycheckPlan.buckets.size, R.string.count_paycheck_one, R.string.count_paycheck_other)
+            } else {
+                Formatters.pluralize(paycheckPlan.buckets.size, "paycheck")
+            }
+            drawSingleLineText(canvas, s(context, R.string.pdf_section_paycheck_plan, "Paycheck Plan (%1\$s)", checkCount), margin, y, contentWidth, sectionPaint)
             y += 15f
 
             val pSplit = margin + 170f
@@ -397,26 +510,25 @@ object PdfReportExporter {
                 canvas.drawRect(margin, y - 10f, margin + contentWidth, y + 6f, bgHeader)
                 colHeadPaint.color = colorSlateDark
                 val headerLabel = "${Formatters.formatMonthDay(bucket.paycheckOccurrence.date)} — ${bucket.paycheckOccurrence.item.title} (${Formatters.formatCents(bucket.paycheckAmountCents)})"
-                canvas.drawText(truncateText(headerLabel, colHeadPaint, 360f), margin + 3f, y + 1f, colHeadPaint)
-                colHeadPaint.textAlign = Paint.Align.RIGHT
+                drawSingleLineText(canvas, headerLabel, margin + 3f, y + 1f, 360f, colHeadPaint)
                 colHeadPaint.color = if (bucket.leftoverAfterGoalsCents >= 0L) colorIncome else colorExpense
-                canvas.drawText("Leftover: ${Formatters.formatSignedCents(bucket.leftoverAfterGoalsCents)}", pAmt - 3f, y + 1f, colHeadPaint)
-                colHeadPaint.textAlign = Paint.Align.LEFT
+                val leftoverText = s(context, R.string.pdf_leftover_value, "Leftover: %1\$s", Formatters.formatSignedCents(bucket.leftoverAfterGoalsCents))
+                drawSingleLineText(canvas, leftoverText, margin + 365f, y + 1f, contentWidth - 368f, colHeadPaint, Layout.Alignment.ALIGN_OPPOSITE)
                 colHeadPaint.color = colorSlateDark
                 y += 16f
 
                 for (alloc in bucket.billAllocations) {
                     ensureSpace(15f)
                     rowPaint.color = colorSlateDark
-                    canvas.drawText(truncateText(alloc.billOccurrence.item.title, rowPaint, 162f), margin + 4f, y, rowPaint)
+                    drawSingleLineText(canvas, alloc.billOccurrence.item.title, margin + 4f, y, 162f, rowPaint)
                     rowPaint.color = if (alloc.isSplit) colorAmber else colorSlateMuted
-                    canvas.drawText(if (alloc.isSplit) alloc.fractionLabel else "Full", pSplit, y, rowPaint)
+                    val splitText = if (alloc.isSplit) alloc.fractionLabel else s(context, R.string.label_full, "Full")
+                    drawSingleLineText(canvas, splitText, pSplit, y, 42f, rowPaint)
                     rowPaint.color = colorSlateMuted
-                    canvas.drawText(truncateText(alloc.actionNote, rowPaint, pAmt - pNote - 64f), pNote, y, rowPaint)
+                    val noteText = context?.let { alloc.actionNoteUiText.asString(it) } ?: alloc.actionNote
+                    drawSingleLineText(canvas, noteText, pNote, y, pAmt - pNote - 64f, rowPaint)
                     rowPaint.color = colorExpense
-                    rowPaint.textAlign = Paint.Align.RIGHT
-                    canvas.drawText("-${Formatters.formatCents(alloc.allocatedAmountCents)}", pAmt - 2f, y, rowPaint)
-                    rowPaint.textAlign = Paint.Align.LEFT
+                    drawSingleLineText(canvas, "-${Formatters.formatCents(alloc.allocatedAmountCents)}", pAmt - 64f, y, 62f, rowPaint, Layout.Alignment.ALIGN_OPPOSITE)
                     canvas.drawLine(margin, y + 4f, margin + contentWidth, y + 4f, linePaint)
                     y += 14f
                 }
@@ -424,30 +536,28 @@ object PdfReportExporter {
                 for (goalAlloc in bucket.goalAllocations) {
                     ensureSpace(15f)
                     rowPaint.color = colorPrimary
-                    canvas.drawText(truncateText("Goal: ${goalAlloc.goal.name}", rowPaint, 162f), margin + 4f, y, rowPaint)
-                    canvas.drawText("Goal", pSplit, y, rowPaint)
+                    drawSingleLineText(canvas, s(context, R.string.export_goal_prefix, "Goal: %1\$s", goalAlloc.goal.name), margin + 4f, y, 162f, rowPaint)
+                    drawSingleLineText(canvas, s(context, R.string.label_goal, "Goal"), pSplit, y, 42f, rowPaint)
                     rowPaint.color = colorSlateMuted
-                    canvas.drawText(truncateText(goalAlloc.actionNote, rowPaint, pAmt - pNote - 64f), pNote, y, rowPaint)
+                    val noteText = context?.let { goalAlloc.actionNoteUiText.asString(it) } ?: goalAlloc.actionNote
+                    drawSingleLineText(canvas, noteText, pNote, y, pAmt - pNote - 64f, rowPaint)
                     rowPaint.color = colorPrimary
-                    rowPaint.textAlign = Paint.Align.RIGHT
-                    canvas.drawText("-${Formatters.formatCents(goalAlloc.suggestedAmountCents)}", pAmt - 2f, y, rowPaint)
-                    rowPaint.textAlign = Paint.Align.LEFT
+                    drawSingleLineText(canvas, "-${Formatters.formatCents(goalAlloc.suggestedAmountCents)}", pAmt - 64f, y, 62f, rowPaint, Layout.Alignment.ALIGN_OPPOSITE)
                     canvas.drawLine(margin, y + 4f, margin + contentWidth, y + 4f, linePaint)
                     y += 14f
                 }
 
                 for (debtAlloc in bucket.priorityDebtAllocations) {
                     ensureSpace(15f)
-                    val rankTag = if (debtAlloc.priorityRank > 0) "#${debtAlloc.priorityRank}" else "Priority"
+                    val rankTag = if (debtAlloc.priorityRank > 0) "#${debtAlloc.priorityRank}" else s(context, R.string.label_priority, "Priority")
                     rowPaint.color = colorAmber
-                    canvas.drawText(truncateText("Debt: ${debtAlloc.debt.name}", rowPaint, 162f), margin + 4f, y, rowPaint)
-                    canvas.drawText(rankTag, pSplit, y, rowPaint)
+                    drawSingleLineText(canvas, s(context, R.string.export_debt_prefix, "Debt: %1\$s", debtAlloc.debt.name), margin + 4f, y, 162f, rowPaint)
+                    drawSingleLineText(canvas, rankTag, pSplit, y, 42f, rowPaint)
                     rowPaint.color = colorSlateMuted
-                    canvas.drawText(truncateText(debtAlloc.actionNote, rowPaint, pAmt - pNote - 64f), pNote, y, rowPaint)
+                    val noteText = context?.let { debtAlloc.actionNoteUiText.asString(it) } ?: debtAlloc.actionNote
+                    drawSingleLineText(canvas, noteText, pNote, y, pAmt - pNote - 64f, rowPaint)
                     rowPaint.color = colorAmber
-                    rowPaint.textAlign = Paint.Align.RIGHT
-                    canvas.drawText("-${Formatters.formatCents(debtAlloc.suggestedAmountCents)}", pAmt - 2f, y, rowPaint)
-                    rowPaint.textAlign = Paint.Align.LEFT
+                    drawSingleLineText(canvas, "-${Formatters.formatCents(debtAlloc.suggestedAmountCents)}", pAmt - 64f, y, 62f, rowPaint, Layout.Alignment.ALIGN_OPPOSITE)
                     canvas.drawLine(margin, y + 4f, margin + contentWidth, y + 4f, linePaint)
                     y += 14f
                 }
@@ -460,7 +570,7 @@ object PdfReportExporter {
         val goalSummaries = paycheckPlan?.goalSummaries.orEmpty()
         if (goalSummaries.isNotEmpty()) {
             ensureSpace(46f)
-            canvas.drawText("Savings Goals (${goalSummaries.size})", margin, y, sectionPaint)
+            drawSingleLineText(canvas, s(context, R.string.pdf_section_savings_goals, "Savings Goals (%1\$d)", goalSummaries.size), margin, y, contentWidth, sectionPaint)
             y += 14f
 
             val gDate = margin + 150f
@@ -470,28 +580,24 @@ object PdfReportExporter {
             val gPerCheck = PORTRAIT_WIDTH - margin
 
             canvas.drawRect(margin, y - 10f, margin + contentWidth, y + 5f, bgHeader)
-            canvas.drawText("Goal", margin + 2f, y, colHeadPaint)
-            canvas.drawText("Target Date", gDate, y, colHeadPaint)
-            canvas.drawText("Saved", gSaved, y, colHeadPaint)
-            canvas.drawText("Target", gTarget, y, colHeadPaint)
-            canvas.drawText("Checks", gChecks, y, colHeadPaint)
-            colHeadPaint.textAlign = Paint.Align.RIGHT
-            canvas.drawText("Per Check", gPerCheck - 2f, y, colHeadPaint)
-            colHeadPaint.textAlign = Paint.Align.LEFT
+            drawSingleLineText(canvas, s(context, R.string.label_goal, "Goal"), margin + 2f, y, 144f, colHeadPaint)
+            drawSingleLineText(canvas, s(context, R.string.export_col_target_date, "Target Date"), gDate, y, 76f, colHeadPaint)
+            drawSingleLineText(canvas, s(context, R.string.export_col_saved, "Saved"), gSaved, y, 76f, colHeadPaint)
+            drawSingleLineText(canvas, s(context, R.string.export_col_target, "Target"), gTarget, y, 76f, colHeadPaint)
+            drawSingleLineText(canvas, s(context, R.string.export_col_checks, "Checks"), gChecks, y, 54f, colHeadPaint)
+            drawSingleLineText(canvas, s(context, R.string.export_col_per_check, "Per Check"), gChecks + 54f, y, gPerCheck - gChecks - 56f, colHeadPaint, Layout.Alignment.ALIGN_OPPOSITE)
             y += 14f
 
             for (gs in goalSummaries) {
                 ensureSpace(16f)
                 rowPaint.color = colorSlateDark
-                canvas.drawText(truncateText(gs.goal.name, rowPaint, 142f), margin + 2f, y, rowPaint)
-                canvas.drawText(Formatters.formatDate(gs.targetDate), gDate, y, rowPaint)
-                canvas.drawText(Formatters.formatCents(gs.goal.savedAmountCents), gSaved, y, rowPaint)
-                canvas.drawText(Formatters.formatCents(gs.goal.targetAmountCents), gTarget, y, rowPaint)
-                canvas.drawText(gs.paychecksUntilGoal.toString(), gChecks, y, rowPaint)
+                drawSingleLineText(canvas, gs.goal.name, margin + 2f, y, 142f, rowPaint)
+                drawSingleLineText(canvas, Formatters.formatDate(gs.targetDate), gDate, y, 76f, rowPaint)
+                drawSingleLineText(canvas, Formatters.formatCents(gs.goal.savedAmountCents), gSaved, y, 76f, rowPaint)
+                drawSingleLineText(canvas, Formatters.formatCents(gs.goal.targetAmountCents), gTarget, y, 76f, rowPaint)
+                drawSingleLineText(canvas, gs.paychecksUntilGoal.toString(), gChecks, y, 54f, rowPaint)
                 rowPaint.color = colorPrimary
-                rowPaint.textAlign = Paint.Align.RIGHT
-                canvas.drawText(Formatters.formatCents(gs.suggestedPerCheckCents), gPerCheck - 2f, y, rowPaint)
-                rowPaint.textAlign = Paint.Align.LEFT
+                drawSingleLineText(canvas, Formatters.formatCents(gs.suggestedPerCheckCents), gChecks + 54f, y, gPerCheck - gChecks - 56f, rowPaint, Layout.Alignment.ALIGN_OPPOSITE)
                 canvas.drawLine(margin, y + 4f, margin + contentWidth, y + 4f, linePaint)
                 y += 15f
             }
@@ -500,7 +606,12 @@ object PdfReportExporter {
 
         // Section 4: Itemized Monthly Schedule
         ensureSpace(46f)
-        canvas.drawText("Itemized Schedule (${Formatters.pluralize(occurrences.size, "entry", "entries")})", margin, y, sectionPaint)
+        val entryCount = if (context != null) {
+            pluralString(context, occurrences.size, R.string.count_entry_one, R.string.count_entry_other)
+        } else {
+            Formatters.pluralize(occurrences.size, "entry", "entries")
+        }
+        drawSingleLineText(canvas, s(context, R.string.pdf_section_itemized_schedule, "Itemized Schedule (%1\$s)", entryCount), margin, y, contentWidth, sectionPaint)
         y += 14f
 
         val colTitle = margin + 68f
@@ -510,25 +621,27 @@ object PdfReportExporter {
         val colAmt = PORTRAIT_WIDTH - margin
 
         canvas.drawRect(margin, y - 10f, margin + contentWidth, y + 5f, bgHeader)
-        canvas.drawText("Date", margin + 2f, y, colHeadPaint)
-        canvas.drawText("Item", colTitle, y, colHeadPaint)
-        canvas.drawText("Type", colType, y, colHeadPaint)
-        canvas.drawText("Linked Debt", colDebt, y, colHeadPaint)
-        canvas.drawText("Status", colStatus, y, colHeadPaint)
-        colHeadPaint.textAlign = Paint.Align.RIGHT
-        canvas.drawText("Amount", colAmt - 2f, y, colHeadPaint)
-        colHeadPaint.textAlign = Paint.Align.LEFT
+        drawSingleLineText(canvas, s(context, R.string.export_col_date, "Date"), margin + 2f, y, 64f, colHeadPaint)
+        drawSingleLineText(canvas, s(context, R.string.export_col_item, "Item"), colTitle, y, 162f, colHeadPaint)
+        drawSingleLineText(canvas, s(context, R.string.export_col_type, "Type"), colType, y, 86f, colHeadPaint)
+        drawSingleLineText(canvas, s(context, R.string.export_col_linked_debt, "Linked Debt"), colDebt, y, 86f, colHeadPaint)
+        drawSingleLineText(canvas, s(context, R.string.export_col_status, "Status"), colStatus, y, 62f, colHeadPaint)
+        drawSingleLineText(canvas, s(context, R.string.export_col_amount, "Amount"), colStatus + 62f, y, colAmt - colStatus - 64f, colHeadPaint, Layout.Alignment.ALIGN_OPPOSITE)
         y += 14f
 
         if (occurrences.isEmpty()) {
             rowPaint.color = colorSlateMuted
-            canvas.drawText("No scheduled bills or income for this month.", margin, y, rowPaint)
+            drawSingleLineText(canvas, s(context, R.string.pdf_empty_schedule, "No scheduled bills or income for this month."), margin, y, contentWidth, rowPaint)
             rowPaint.color = colorSlateDark
             y += 18f
         } else {
             for (occ in occurrences) {
                 ensureSpace(16f)
-                val status = if (occ.isCompleted) (if (occ.item.kind.isIncome) "Received" else "Paid") else "Pending"
+                val status = if (occ.isCompleted) {
+                    if (occ.item.kind.isIncome) s(context, R.string.label_received, "Received") else s(context, R.string.label_paid, "Paid")
+                } else {
+                    s(context, R.string.label_pending, "Pending")
+                }
                 val linkedDebt = occ.item.linkedDebtId?.let { debtMap[it]?.name } ?: "—"
                 val amtStr = if (occ.item.kind.isIncome) {
                     "+${Formatters.formatCents(occ.amountCents)}"
@@ -537,16 +650,15 @@ object PdfReportExporter {
                 }
 
                 rowPaint.color = colorSlateDark
-                canvas.drawText(Formatters.formatMonthDay(occ.date), margin + 2f, y, rowPaint)
-                canvas.drawText(truncateText(occ.item.title, rowPaint, 160f), colTitle, y, rowPaint)
-                canvas.drawText(occ.item.kind.displayName, colType, y, rowPaint)
-                canvas.drawText(truncateText(linkedDebt, rowPaint, 84f), colDebt, y, rowPaint)
-                canvas.drawText(status, colStatus, y, rowPaint)
+                drawSingleLineText(canvas, Formatters.formatMonthDay(occ.date), margin + 2f, y, 64f, rowPaint)
+                drawSingleLineText(canvas, occ.item.title, colTitle, y, 160f, rowPaint)
+                val kindName = context?.let { occ.item.kind.localizedName(it) } ?: occ.item.kind.displayName
+                drawSingleLineText(canvas, kindName, colType, y, 86f, rowPaint)
+                drawSingleLineText(canvas, linkedDebt, colDebt, y, 84f, rowPaint)
+                drawSingleLineText(canvas, status, colStatus, y, 62f, rowPaint)
 
                 rowPaint.color = if (occ.item.kind.isIncome) colorIncome else colorExpense
-                rowPaint.textAlign = Paint.Align.RIGHT
-                canvas.drawText(amtStr, colAmt - 2f, y, rowPaint)
-                rowPaint.textAlign = Paint.Align.LEFT
+                drawSingleLineText(canvas, amtStr, colStatus + 62f, y, colAmt - colStatus - 64f, rowPaint, Layout.Alignment.ALIGN_OPPOSITE)
 
                 canvas.drawLine(margin, y + 4f, margin + contentWidth, y + 4f, linePaint)
                 y += 15f
@@ -556,7 +668,12 @@ object PdfReportExporter {
         // Section 5: Cards & Loans Summary
         y += 18f
         ensureSpace(50f)
-        canvas.drawText("Cards & Loans (${Formatters.pluralize(debts.size, "account")})", margin, y, sectionPaint)
+        val debtCount = if (context != null) {
+            pluralString(context, debts.size, R.string.count_account_one, R.string.count_account_other)
+        } else {
+            Formatters.pluralize(debts.size, "account")
+        }
+        drawSingleLineText(canvas, s(context, R.string.pdf_section_cards_loans, "Cards & Loans (%1\$s)", debtCount), margin, y, contentWidth, sectionPaint)
         y += 14f
 
         val dName = margin
@@ -567,30 +684,36 @@ object PdfReportExporter {
         val dLinked = margin + 445f
 
         canvas.drawRect(margin, y - 10f, margin + contentWidth, y + 5f, bgHeader)
-        canvas.drawText("Card / Loan", dName + 2f, y, colHeadPaint)
-        canvas.drawText("Balance", dBal, y, colHeadPaint)
-        canvas.drawText("APR", dApr, y, colHeadPaint)
-        canvas.drawText("Mo. Interest", dEstInt, y, colHeadPaint)
-        canvas.drawText("Auto Int.", dAuto, y, colHeadPaint)
-        canvas.drawText("Linked Item", dLinked, y, colHeadPaint)
+        drawSingleLineText(canvas, s(context, R.string.export_col_card_loan, "Card / Loan"), dName + 2f, y, 144f, colHeadPaint)
+        drawSingleLineText(canvas, s(context, R.string.export_col_balance, "Balance"), dBal, y, 82f, colHeadPaint)
+        drawSingleLineText(canvas, s(context, R.string.export_col_apr, "APR"), dApr, y, 56f, colHeadPaint)
+        drawSingleLineText(canvas, s(context, R.string.export_col_mo_interest, "Mo. Interest"), dEstInt, y, 76f, colHeadPaint)
+        drawSingleLineText(canvas, s(context, R.string.export_col_auto_interest, "Auto Int."), dAuto, y, 66f, colHeadPaint)
+        drawSingleLineText(canvas, s(context, R.string.export_col_linked_item, "Linked Item"), dLinked, y, PORTRAIT_WIDTH - margin - dLinked, colHeadPaint)
         y += 14f
 
         if (debts.isEmpty()) {
             rowPaint.color = colorSlateMuted
-            canvas.drawText("No cards or loans recorded.", margin, y, rowPaint)
+            drawSingleLineText(canvas, s(context, R.string.pdf_empty_debts, "No cards or loans recorded."), margin, y, contentWidth, rowPaint)
         } else {
             for (debt in debts) {
                 ensureSpace(16f)
                 val estInt = DebtInterestEngine.calculateDebtMonthlyInterestCents(debt, promosByDebtId[debt.id].orEmpty())
                 val linked = itemsByDebtId[debt.id].orEmpty().joinToString(", ") { it.title }.ifEmpty { "—" }
+                val debtTypeName = context?.let { debt.debtType.localizedName(it) } ?: debt.debtType.displayName
+                val autoStr = if (debt.autoIncrementMonthlyInterest && !debt.isSimpleFinSynced) {
+                    s(context, R.string.label_on_day, "On (%1\$s)", Formatters.ordinalDay(debt.interestDayOfMonth, context))
+                } else {
+                    s(context, R.string.label_off, "Off")
+                }
 
                 rowPaint.color = colorSlateDark
-                canvas.drawText(truncateText("${debt.name} (${debt.debtType.displayName})", rowPaint, 142f), dName + 2f, y, rowPaint)
-                canvas.drawText(Formatters.formatCents(debt.currentBalanceCents), dBal, y, rowPaint)
-                canvas.drawText(Formatters.formatApr(debt.aprBasisPoints), dApr, y, rowPaint)
-                canvas.drawText(Formatters.formatCents(estInt), dEstInt, y, rowPaint)
-                canvas.drawText(if (debt.autoIncrementMonthlyInterest && !debt.isSimpleFinSynced) "On (${Formatters.ordinalSuffix(debt.interestDayOfMonth)})" else "Off", dAuto, y, rowPaint)
-                canvas.drawText(truncateText(linked, rowPaint, PORTRAIT_WIDTH - margin - dLinked), dLinked, y, rowPaint)
+                drawSingleLineText(canvas, "${debt.name} ($debtTypeName)", dName + 2f, y, 142f, rowPaint)
+                drawSingleLineText(canvas, Formatters.formatCents(debt.currentBalanceCents), dBal, y, 82f, rowPaint)
+                drawSingleLineText(canvas, Formatters.formatApr(debt.aprBasisPoints), dApr, y, 56f, rowPaint)
+                drawSingleLineText(canvas, Formatters.formatCents(estInt), dEstInt, y, 76f, rowPaint)
+                drawSingleLineText(canvas, autoStr, dAuto, y, 66f, rowPaint)
+                drawSingleLineText(canvas, linked, dLinked, y, PORTRAIT_WIDTH - margin - dLinked, rowPaint)
 
                 canvas.drawLine(margin, y + 4f, margin + contentWidth, y + 4f, linePaint)
                 y += 15f
@@ -601,7 +724,7 @@ object PdfReportExporter {
         if (activePromos.isNotEmpty()) {
             y += 16f
             ensureSpace(50f)
-            canvas.drawText("Special Financing (0% APR Promos)", margin, y, sectionPaint)
+            drawSingleLineText(canvas, s(context, R.string.export_section_special_financing, "Special Financing (0% APR Promos)"), margin, y, contentWidth, sectionPaint)
             y += 14f
 
             val pCard = margin
@@ -611,13 +734,11 @@ object PdfReportExporter {
             val pReq = PORTRAIT_WIDTH - margin
 
             canvas.drawRect(margin, y - 10f, margin + contentWidth, y + 5f, bgHeader)
-            canvas.drawText("Card", pCard + 2f, y, colHeadPaint)
-            canvas.drawText("Promo Plan", pPromo, y, colHeadPaint)
-            canvas.drawText("Balance", pBal, y, colHeadPaint)
-            canvas.drawText("Payoff By", pEnd, y, colHeadPaint)
-            colHeadPaint.textAlign = Paint.Align.RIGHT
-            canvas.drawText("Required / Mo", pReq - 2f, y, colHeadPaint)
-            colHeadPaint.textAlign = Paint.Align.LEFT
+            drawSingleLineText(canvas, s(context, R.string.export_col_card, "Card"), pCard + 2f, y, 120f, colHeadPaint)
+            drawSingleLineText(canvas, s(context, R.string.export_col_promo_plan, "Promo Plan"), pPromo, y, 126f, colHeadPaint)
+            drawSingleLineText(canvas, s(context, R.string.export_col_balance, "Balance"), pBal, y, 76f, colHeadPaint)
+            drawSingleLineText(canvas, s(context, R.string.export_col_payoff_by, "Payoff By"), pEnd, y, 92f, colHeadPaint)
+            drawSingleLineText(canvas, s(context, R.string.export_col_required_mo, "Required / Mo"), pEnd + 92f, y, pReq - pEnd - 94f, colHeadPaint, Layout.Alignment.ALIGN_OPPOSITE)
             y += 14f
 
             for (promo in activePromos) {
@@ -625,27 +746,17 @@ object PdfReportExporter {
                 val summary = DebtInterestEngine.computePromoSummary(promo, parent, items)
                 ensureSpace(16f)
                 rowPaint.color = colorSlateDark
-                canvas.drawText(truncateText(parent.name, rowPaint, 118f), pCard + 2f, y, rowPaint)
-                canvas.drawText(truncateText(promo.name, rowPaint, 122f), pPromo, y, rowPaint)
-                canvas.drawText(Formatters.formatCents(promo.currentBalanceCents), pBal, y, rowPaint)
-                canvas.drawText(Formatters.formatDate(summary.endDate), pEnd, y, rowPaint)
+                drawSingleLineText(canvas, parent.name, pCard + 2f, y, 118f, rowPaint)
+                drawSingleLineText(canvas, promo.name, pPromo, y, 122f, rowPaint)
+                drawSingleLineText(canvas, Formatters.formatCents(promo.currentBalanceCents), pBal, y, 76f, rowPaint)
+                drawSingleLineText(canvas, Formatters.formatDate(summary.endDate), pEnd, y, 92f, rowPaint)
                 rowPaint.color = colorPrimary
-                rowPaint.textAlign = Paint.Align.RIGHT
-                canvas.drawText(Formatters.formatCents(summary.requiredMonthlyPaymentCents), pReq - 2f, y, rowPaint)
-                rowPaint.textAlign = Paint.Align.LEFT
+                drawSingleLineText(canvas, Formatters.formatCents(summary.requiredMonthlyPaymentCents), pEnd + 92f, y, pReq - pEnd - 94f, rowPaint, Layout.Alignment.ALIGN_OPPOSITE)
                 canvas.drawLine(margin, y + 4f, margin + contentWidth, y + 4f, linePaint)
                 y += 15f
             }
         }
 
         document.finishPage(page)
-    }
-
-    private fun truncateText(text: String, paint: Paint, maxWidth: Float): String {
-        if (paint.measureText(text) <= maxWidth) return text
-        val ellipsis = "…"
-        val available = (maxWidth - paint.measureText(ellipsis)).coerceAtLeast(0f)
-        val count = paint.breakText(text, true, available, null).coerceAtLeast(1)
-        return text.substring(0, count.coerceAtMost(text.length)) + ellipsis
     }
 }

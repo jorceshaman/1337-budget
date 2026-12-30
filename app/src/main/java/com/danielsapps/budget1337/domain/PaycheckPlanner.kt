@@ -1,5 +1,6 @@
 package com.danielsapps.budget1337.domain
 
+import com.danielsapps.budget1337.R
 import com.danielsapps.budget1337.data.local.BankAccountEntity
 import com.danielsapps.budget1337.data.local.BudgetItemEntity
 import com.danielsapps.budget1337.data.local.DebtEntity
@@ -10,6 +11,8 @@ import com.danielsapps.budget1337.data.local.PaycheckDebtPaymentEntity
 import com.danielsapps.budget1337.data.local.SavingsGoalEntity
 import com.danielsapps.budget1337.data.model.ItemKind
 import com.danielsapps.budget1337.data.model.SurplusAllocationOrder
+import com.danielsapps.budget1337.ui.i18n.UiText
+import com.danielsapps.budget1337.ui.i18n.pluralUiText
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
@@ -20,7 +23,8 @@ data class BillPaycheckAllocation(
     val partIndex: Int,
     val totalParts: Int,
     val isSaveAside: Boolean,
-    val actionNote: String
+    val actionNote: String,
+    val actionNoteUiText: UiText = UiText.DynamicString(actionNote)
 ) {
     val isSplit: Boolean get() = totalParts > 1
     val fractionLabel: String get() = "$partIndex/$totalParts"
@@ -33,7 +37,8 @@ data class GoalPaycheckAllocation(
     val suggestedAmountCents: Long,
     val paychecksRemaining: Int,
     val isSavedForPaycheck: Boolean,
-    val actionNote: String
+    val actionNote: String,
+    val actionNoteUiText: UiText = UiText.DynamicString(actionNote)
 )
 
 data class PriorityDebtPaycheckAllocation(
@@ -43,7 +48,8 @@ data class PriorityDebtPaycheckAllocation(
     val paycheckDate: LocalDate,
     val suggestedAmountCents: Long,
     val isPaidForPaycheck: Boolean,
-    val actionNote: String
+    val actionNote: String,
+    val actionNoteUiText: UiText = UiText.DynamicString(actionNote)
 )
 
 data class PaycheckBucket(
@@ -474,15 +480,34 @@ object PaycheckPlanner {
                 } else {
                     partNum < totalParts
                 }
+                val dueDateText = Formatters.formatMonthDay(bill.date)
                 val note = when {
                     totalParts == 1 && isSaveAside ->
-                        "Save for ${bill.item.title} (due ${Formatters.formatMonthDay(bill.date)})"
+                        "Save for ${bill.item.title} (due $dueDateText)"
                     totalParts == 1 ->
-                        "Pay by ${Formatters.formatMonthDay(bill.date)}"
+                        "Pay by $dueDateText"
                     isSaveAside ->
-                        "Save ${Formatters.formatCents(partCents)} for ${bill.item.title} (due ${Formatters.formatMonthDay(bill.date)})"
+                        "Save ${Formatters.formatCents(partCents)} for ${bill.item.title} (due $dueDateText)"
                     else ->
-                        "Final part — pay ${Formatters.formatCents(bill.amountCents)} by ${Formatters.formatMonthDay(bill.date)}"
+                        "Final part — pay ${Formatters.formatCents(bill.amountCents)} by $dueDateText"
+                }
+                val noteUiText = when {
+                    totalParts == 1 && isSaveAside -> UiText.StringResource(
+                        R.string.plan_note_save_for_bill,
+                        listOf(bill.item.title, dueDateText)
+                    )
+                    totalParts == 1 -> UiText.StringResource(
+                        R.string.plan_note_pay_by,
+                        listOf(dueDateText)
+                    )
+                    isSaveAside -> UiText.StringResource(
+                        R.string.plan_note_save_part_for_bill,
+                        listOf(Formatters.formatCents(partCents), bill.item.title, dueDateText)
+                    )
+                    else -> UiText.StringResource(
+                        R.string.plan_note_final_part,
+                        listOf(Formatters.formatCents(bill.amountCents), dueDateText)
+                    )
                 }
                 val allocation = BillPaycheckAllocation(
                     billOccurrence = bill,
@@ -490,7 +515,8 @@ object PaycheckPlanner {
                     partIndex = partNum,
                     totalParts = totalParts,
                     isSaveAside = isSaveAside,
-                    actionNote = note
+                    actionNote = note,
+                    actionNoteUiText = noteUiText
                 )
                 allocationsByPaycheck[checkKey]?.add(allocation)
                 remainingByPaycheck[checkKey] = (remainingByPaycheck[checkKey] ?: 0L) - partCents
@@ -647,7 +673,11 @@ object PaycheckPlanner {
                     suggestedAmountCents = existingContribution.amountCents,
                     paychecksRemaining = summary.paychecksUntilGoal,
                     isSavedForPaycheck = true,
-                    actionNote = "Saved ${Formatters.formatCents(existingContribution.amountCents)} for ${goal.name}"
+                    actionNote = "Saved ${Formatters.formatCents(existingContribution.amountCents)} for ${goal.name}",
+                    actionNoteUiText = UiText.StringResource(
+                        R.string.plan_note_saved_for_goal,
+                        listOf(Formatters.formatCents(existingContribution.amountCents), goal.name)
+                    )
                 )
             }
 
@@ -657,6 +687,11 @@ object PaycheckPlanner {
                 val debt = debtMap[payment.debtId] ?: continue
                 paidDebtIdsOnCheck.add(debt.id)
                 val rankLabel = if (debt.priorityRank > 0) "#${debt.priorityRank} priority" else "priority"
+                val rankUiText = if (debt.priorityRank > 0) {
+                    UiText.StringResource(R.string.plan_note_priority_rank_lower, listOf(debt.priorityRank))
+                } else {
+                    UiText.StringResource(R.string.plan_note_priority_lower)
+                }
                 paidPriorityDebtAllocs.add(
                     PriorityDebtPaycheckAllocation(
                         debt = debt,
@@ -665,7 +700,11 @@ object PaycheckPlanner {
                         paycheckDate = paycheck.date,
                         suggestedAmountCents = payment.amountCents,
                         isPaidForPaycheck = true,
-                        actionNote = "Paid ${Formatters.formatCents(payment.amountCents)} extra toward $rankLabel debt (${debt.name})"
+                        actionNote = "Paid ${Formatters.formatCents(payment.amountCents)} extra toward $rankLabel debt (${debt.name})",
+                        actionNoteUiText = UiText.StringResource(
+                            R.string.plan_note_paid_extra_priority,
+                            listOf(Formatters.formatCents(payment.amountCents), rankUiText, debt.name)
+                        )
                     )
                 )
             }
@@ -694,7 +733,21 @@ object PaycheckPlanner {
                     } else {
                         "Due soon"
                     }
+                    val checksUiText = if (summary.paychecksUntilGoal > 0) {
+                        UiText.StringResource(
+                            R.string.plan_note_checks_left,
+                            listOf(pluralUiText(summary.paychecksUntilGoal, R.string.count_paycheck_one, R.string.count_paycheck_other))
+                        )
+                    } else {
+                        UiText.StringResource(R.string.plan_note_due_soon)
+                    }
                     val capNote = if (allocated < desired) " • capped at $effectiveCapPercent%" else ""
+                    val capUiText = if (allocated < desired) {
+                        UiText.StringResource(R.string.plan_note_capped_suffix, listOf(effectiveCapPercent))
+                    } else {
+                        UiText.DynamicString("")
+                    }
+                    val targetDateStr = Formatters.formatDate(summary.targetDate)
                     goalAllocById[goal.id] = GoalPaycheckAllocation(
                         goal = goal,
                         paycheckKey = key,
@@ -702,7 +755,11 @@ object PaycheckPlanner {
                         suggestedAmountCents = allocated,
                         paychecksRemaining = summary.paychecksUntilGoal,
                         isSavedForPaycheck = false,
-                        actionNote = "Save for ${goal.name} (target ${Formatters.formatDate(summary.targetDate)} • $checksText$capNote)"
+                        actionNote = "Save for ${goal.name} (target $targetDateStr • $checksText$capNote)",
+                        actionNoteUiText = UiText.StringResource(
+                            R.string.plan_note_save_for_goal,
+                            listOf(goal.name, targetDateStr, checksUiText, capUiText)
+                        )
                     )
                 }
             }
@@ -725,7 +782,11 @@ object PaycheckPlanner {
                             paycheckDate = paycheck.date,
                             suggestedAmountCents = allocated,
                             isPaidForPaycheck = false,
-                            actionNote = "Extra payoff toward #${debt.priorityRank} priority debt (${debt.name})"
+                            actionNote = "Extra payoff toward #${debt.priorityRank} priority debt (${debt.name})",
+                            actionNoteUiText = UiText.StringResource(
+                                R.string.plan_note_extra_priority_payoff,
+                                listOf(debt.priorityRank, debt.name)
+                            )
                         )
                     )
                 }

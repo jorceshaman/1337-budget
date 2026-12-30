@@ -5,6 +5,7 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.graphics.Color
 import android.os.Bundle
+import androidx.annotation.StringRes
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -41,6 +42,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -52,6 +55,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.danielsapps.budget1337.data.local.BudgetItemEntity
 import com.danielsapps.budget1337.ui.BudgetViewModel
+import com.danielsapps.budget1337.ui.i18n.AppLocaleManager
+import com.danielsapps.budget1337.ui.i18n.UiText
 import com.danielsapps.budget1337.ui.components.AppBrandIcon
 import com.danielsapps.budget1337.ui.components.AutoSizeSingleLineText
 import com.danielsapps.budget1337.ui.components.ImportReviewDialog
@@ -68,6 +73,10 @@ import com.danielsapps.budget1337.ui.theme.isDarkForThemeMode
 import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocaleManager.wrapContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -106,12 +115,16 @@ class MainActivity : ComponentActivity() {
 
 enum class AppDestinations(
     val label: String,
+    @param:StringRes val labelRes: Int,
     val icon: ImageVector
 ) {
-    CALENDAR("Calendar", AppIcons.CalendarMonth),
-    BILLS_AND_DEBTS("Bills & Debts", AppIcons.ReceiptLong),
-    ACCOUNTS("Accounts", AppIcons.AccountBalanceWallet),
-    MORE("More", AppIcons.Tune)
+    CALENDAR("Calendar", R.string.nav_calendar, AppIcons.CalendarMonth),
+    BILLS_AND_DEBTS("Bills & Debts", R.string.nav_bills_and_debts, AppIcons.ReceiptLong),
+    ACCOUNTS("Accounts", R.string.nav_accounts, AppIcons.AccountBalanceWallet),
+    MORE("More", R.string.nav_more, AppIcons.Tune);
+
+    @Composable
+    fun localizedName(): String = stringResource(labelRes)
 }
 
 @Composable
@@ -120,9 +133,10 @@ fun Budget1337App(
     onSelectThemeMode: (ThemeMode) -> Unit
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val app = context.applicationContext as BudgetApplication
     val viewModel: BudgetViewModel = viewModel(
-        factory = BudgetViewModel.Factory(app.repository, app.simpleFinCredentialStore, app)
+        factory = BudgetViewModel.Factory(app.repository, app.simpleFinCredentialStore, app.appPreferencesStore)
     )
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -156,8 +170,8 @@ fun Budget1337App(
             return
         }
         val intent = km.createConfirmDeviceCredentialIntent(
-            "Unlock 1337 Budgeting",
-            "Confirm your screen lock to view your budget"
+            resources.getString(R.string.app_lock_prompt_title),
+            resources.getString(R.string.app_lock_prompt_subtitle)
         )
         if (intent == null) {
             isUnlocked = true
@@ -194,12 +208,17 @@ fun Budget1337App(
         val entries = ThemeMode.entries
         val next = entries[(entries.indexOf(themeMode) + 1) % entries.size]
         onSelectThemeMode(next)
-        viewModel.showMessage("Theme: ${next.label}")
+        viewModel.showMessage(
+            UiText.StringResource(
+                R.string.msg_theme_changed,
+                listOf(UiText.StringResource(next.labelRes))
+            )
+        )
     }
 
     LaunchedEffect(uiState.snackbarMessage) {
         val msg = uiState.snackbarMessage ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(msg)
+        snackbarHostState.showSnackbar(msg.asString(context))
         viewModel.clearMessage()
     }
 
@@ -214,10 +233,10 @@ fun Budget1337App(
             navigationSuiteItems = {
                 AppDestinations.entries.forEach { dest ->
                     item(
-                        icon = { Icon(dest.icon, contentDescription = dest.label) },
+                        icon = { Icon(dest.icon, contentDescription = dest.localizedName()) },
                         label = {
                             AutoSizeSingleLineText(
-                                text = dest.label,
+                                text = dest.localizedName(),
                                 style = MaterialTheme.typography.labelMedium,
                                 minFontSize = 9.sp
                             )
@@ -415,9 +434,7 @@ fun Budget1337App(
                         onSelectThemeMode = onSelectThemeMode,
                         onPreviousMonth = viewModel::previousMonth,
                         onNextMonth = viewModel::nextMonth,
-                        buildXlsxBytes = viewModel::buildXlsxExport,
-                        buildCsvBytes = viewModel::buildCsvExport,
-                        buildPdfBytes = viewModel::buildPdfExport,
+                        prepareMonthlyExportData = viewModel::prepareMonthlyExportData,
                         buildBackupBytes = viewModel::buildBackupBytes,
                         parseBackupBytes = viewModel::parseBackupBytes,
                         onConfirmRestoreBackup = viewModel::restoreBackup,
@@ -534,13 +551,13 @@ private fun AppLockOverlay(onUnlockClick: () -> Unit) {
         ) {
             AppBrandIcon(size = 72.dp)
             Text(
-                text = "1337 Budgeting is Locked",
+                text = stringResource(R.string.app_lock_overlay_title),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center
             )
             Text(
-                text = "Verify with your device PIN, pattern, or biometric to continue.",
+                text = stringResource(R.string.app_lock_overlay_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -549,7 +566,7 @@ private fun AppLockOverlay(onUnlockClick: () -> Unit) {
             Button(onClick = onUnlockClick) {
                 Icon(AppIcons.Lock, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Unlock", maxLines = 1, softWrap = false)
+                Text(stringResource(R.string.action_unlock), maxLines = 1, softWrap = false)
             }
         }
     }

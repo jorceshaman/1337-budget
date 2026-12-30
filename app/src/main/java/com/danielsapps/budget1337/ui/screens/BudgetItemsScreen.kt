@@ -49,11 +49,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.danielsapps.budget1337.R
 import com.danielsapps.budget1337.data.local.BankAccountEntity
 import com.danielsapps.budget1337.data.local.BudgetItemEntity
 import com.danielsapps.budget1337.data.local.DebtEntity
@@ -131,9 +134,9 @@ internal fun BudgetItemCard(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = if (isZeroBalanceLinkedDebt) {
-                            "No payment due ($0.00 balance)"
+                            stringResource(R.string.bills_no_payment_due_zero)
                         } else {
-                            Formatters.describeSchedule(item)
+                            Formatters.describeScheduleLocalized(item)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -155,16 +158,16 @@ internal fun BudgetItemCard(
                             IconButton(onClick = onToggleActive, modifier = Modifier.size(32.dp)) {
                                 Icon(
                                     imageVector = if (item.isActive) AppIcons.Pause else AppIcons.PlayArrow,
-                                    contentDescription = if (item.isActive) "Pause" else "Resume",
+                                    contentDescription = stringResource(if (item.isActive) R.string.action_pause else R.string.action_resume),
                                     modifier = Modifier.size(17.dp)
                                 )
                             }
                         }
                         IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
-                            Icon(AppIcons.Edit, contentDescription = "Edit", modifier = Modifier.size(17.dp))
+                            Icon(AppIcons.Edit, contentDescription = stringResource(R.string.action_edit), modifier = Modifier.size(17.dp))
                         }
                         IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
-                            Icon(AppIcons.Delete, contentDescription = "Delete", modifier = Modifier.size(17.dp))
+                            Icon(AppIcons.Delete, contentDescription = stringResource(R.string.action_delete), modifier = Modifier.size(17.dp))
                         }
                     }
                 }
@@ -176,20 +179,20 @@ internal fun BudgetItemCard(
             ) {
                 if (isZeroBalanceLinkedDebt) {
                     BadgeChip(
-                        text = "No Payment Due",
+                        text = stringResource(R.string.bills_no_payment_due_badge),
                         containerColor = finance.incomeContainer,
                         contentColor = finance.income
                     )
                 } else if (!item.isActive) {
                     BadgeChip(
-                        text = "Paused",
+                        text = stringResource(R.string.label_paused),
                         containerColor = MaterialTheme.colorScheme.surfaceVariant,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                BadgeChip(item.kind.displayName, chipBg, accent)
+                BadgeChip(item.kind.localizedName(), chipBg, accent)
                 BadgeChip(
-                    item.frequency.displayName,
+                    item.frequency.localizedName(),
                     MaterialTheme.colorScheme.secondaryContainer,
                     MaterialTheme.colorScheme.onSecondaryContainer
                 )
@@ -202,16 +205,16 @@ internal fun BudgetItemCard(
                 }
                 if (RecurrenceCalculator.isOneTimePaybackSplit(item)) {
                     BadgeChip(
-                        text = "${item.paybackSplitCount}× ${item.paybackSplitFrequency.displayName}",
+                        text = stringResource(R.string.label_multiplier_chip, item.paybackSplitCount, item.paybackSplitFrequency.localizedName()),
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
                 if (item.kind.isExpense && item.paycheckSplitCount > 0) {
                     val splitLabel = if (item.paycheckSplitCount == 1) {
-                        "Pay in Full"
+                        stringResource(R.string.split_no_split)
                     } else {
-                        "Split 1/${item.paycheckSplitCount}"
+                        stringResource(R.string.label_split_fraction, item.paycheckSplitCount)
                     }
                     BadgeChip(
                         text = splitLabel,
@@ -254,15 +257,11 @@ internal fun BudgetItemCard(
                                 tint = MaterialTheme.colorScheme.primary
                             )
                             Spacer(modifier = Modifier.width(6.dp))
+                            val promoSuffix = linkedPromo?.let { stringResource(R.string.bills_promo_suffix, it.name) }.orEmpty()
+                            val leftSuffix = stringResource(R.string.bills_left_suffix, Formatters.formatCents(linkedDebt.currentBalanceCents))
+                            val autoSuffix = if (item.autoApplyToDebtOnDue) stringResource(R.string.bills_auto_suffix) else ""
                             Text(
-                                text = buildString {
-                                    append(linkedDebt.name)
-                                    if (linkedPromo != null) {
-                                        append(" • 0%: ${linkedPromo.name}")
-                                    }
-                                    append(" • ${Formatters.formatCents(linkedDebt.currentBalanceCents)} left")
-                                    if (item.autoApplyToDebtOnDue) append(" • Auto")
-                                },
+                                text = linkedDebt.name + promoSuffix + leftSuffix + autoSuffix,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.primary,
@@ -273,7 +272,7 @@ internal fun BudgetItemCard(
                         if (onOpenDebtDetail != null) {
                             Icon(
                                 AppIcons.KeyboardArrowRight,
-                                contentDescription = "Open payoff plan",
+                                contentDescription = stringResource(R.string.cd_open_payoff_plan),
                                 modifier = Modifier.size(16.dp),
                                 tint = MaterialTheme.colorScheme.primary
                             )
@@ -292,7 +291,7 @@ internal fun BudgetItemCard(
                     )
                     Spacer(modifier = Modifier.width(5.dp))
                     Text(
-                        text = "${linkedAccount.name} (${linkedAccount.type.displayName})",
+                        text = "${linkedAccount.name} (${linkedAccount.type.localizedName()})",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
@@ -304,18 +303,18 @@ internal fun BudgetItemCard(
     }
 }
 
-private val BUDGET_CATEGORY_PRESETS = listOf(
-    "Housing",
-    "Utilities",
-    "Groceries",
-    "Subscriptions",
-    "Insurance",
-    "Auto",
-    "Dining",
-    "Healthcare",
-    "Debt",
-    "Payroll",
-    "Side Income"
+private val BUDGET_CATEGORY_PRESET_RES: List<Int> = listOf(
+    R.string.cat_housing,
+    R.string.cat_utilities,
+    R.string.cat_groceries,
+    R.string.cat_subscriptions,
+    R.string.cat_insurance,
+    R.string.cat_auto,
+    R.string.cat_dining,
+    R.string.cat_healthcare,
+    R.string.cat_debt,
+    R.string.cat_payroll,
+    R.string.cat_side_income
 )
 
 @Composable
@@ -335,6 +334,7 @@ fun AddEditBudgetItemDialog(
     onSaveWithMatch: ((BudgetItemEntity, String?, Long?) -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val today = remember { LocalDate.now() }
     val preLinkedDebt = remember(preLinkedDebtId, debts) { debts.find { it.id == preLinkedDebtId } }
     val initialStartDate = remember(initialItem, initialDate, preLinkedDebt, prefillDraft) {
@@ -358,7 +358,9 @@ fun AddEditBudgetItemDialog(
 
     var title by remember(initialItem, preLinkedDebt, prefillDraft) {
         mutableStateOf(
-            initialItem?.title ?: prefillDraft?.title ?: preLinkedDebt?.let { "${it.name} Payment" } ?: ""
+            initialItem?.title ?: prefillDraft?.title ?: preLinkedDebt?.let {
+                resources.getString(R.string.item_default_payment_title, it.name)
+            } ?: ""
         )
     }
     var amountText by remember(initialItem, preLinkedDebt, prefillDraft) {
@@ -591,19 +593,23 @@ fun AddEditBudgetItemDialog(
             paybackStartDateEpochDay = if (isPaybackSplitActive) paybackStartDate.toEpochDay() else null
         )
     }
-    val schedulePreviewSummary = remember(schedulePreviewItem) {
-        val description = Formatters.describeSchedule(schedulePreviewItem)
+    val schedulePreviewSummary = remember(schedulePreviewItem, context) {
+        val description = Formatters.describeSchedule(schedulePreviewItem, context)
         if (schedulePreviewItem.frequency == RecurrenceFrequency.ONE_TIME) {
             if (RecurrenceCalculator.isOneTimePaybackSplit(schedulePreviewItem)) {
                 val slots = RecurrenceCalculator.generateOneTimePaybackSchedule(schedulePreviewItem)
                 val lastDate = slots.lastOrNull()?.date
-                if (lastDate != null) "$description • Ends ${Formatters.formatDate(lastDate)}" else description
+                if (lastDate != null) {
+                    resources.getString(R.string.schedule_preview_ends, description, Formatters.formatDate(lastDate))
+                } else description
             } else {
                 description
             }
         } else {
             val firstDue = RecurrenceCalculator.firstScheduledDate(schedulePreviewItem)
-            if (firstDue != null) "$description • First due: ${Formatters.formatDate(firstDue)}" else description
+            if (firstDue != null) {
+                resources.getString(R.string.schedule_preview_first_due, description, Formatters.formatDate(firstDue))
+            } else description
         }
     }
     val linkedDebt = remember(linkedDebtId, debts) { debts.find { it.id == linkedDebtId } }
@@ -629,11 +635,13 @@ fun AddEditBudgetItemDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = when {
-                    initialItem != null -> "Edit Bill or Income"
-                    prefillDraft != null -> "Add Recurring from Item"
-                    else -> "New Bill or Income"
-                },
+                text = stringResource(
+                    when {
+                        initialItem != null -> R.string.item_dialog_edit_title
+                        prefillDraft != null -> R.string.item_dialog_from_item_title
+                        else -> R.string.item_dialog_new_title
+                    }
+                ),
                 fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -646,7 +654,7 @@ fun AddEditBudgetItemDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Type", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.label_type), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -662,7 +670,7 @@ fun AddEditBudgetItemDialog(
                                     autoApplyToDebt = false
                                 }
                             },
-                            label = { Text(option.displayName, maxLines = 1, softWrap = false) }
+                            label = { Text(option.localizedName(), maxLines = 1, softWrap = false) }
                         )
                     }
                 }
@@ -670,8 +678,8 @@ fun AddEditBudgetItemDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Name *", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    placeholder = { Text("Rent, Paycheck, Visa Card", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(stringResource(R.string.label_name_required), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    placeholder = { Text(stringResource(R.string.item_name_placeholder), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -680,7 +688,7 @@ fun AddEditBudgetItemDialog(
                     OutlinedTextField(
                         value = amountText,
                         onValueChange = { amountText = it },
-                        label = { Text("Amount ($) *", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        label = { Text(stringResource(R.string.label_amount_required), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
@@ -688,8 +696,8 @@ fun AddEditBudgetItemDialog(
                     OutlinedTextField(
                         value = category,
                         onValueChange = { category = it },
-                        label = { Text("Category", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        placeholder = { Text("Utilities", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        label = { Text(stringResource(R.string.label_category), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        placeholder = { Text(stringResource(R.string.item_category_placeholder), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -701,7 +709,8 @@ fun AddEditBudgetItemDialog(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    BUDGET_CATEGORY_PRESETS.forEach { preset ->
+                    BUDGET_CATEGORY_PRESET_RES.forEach { presetRes ->
+                        val preset = stringResource(presetRes)
                         FilterChip(
                             selected = category.equals(preset, ignoreCase = true),
                             onClick = { category = if (category.equals(preset, ignoreCase = true)) "" else preset },
@@ -712,7 +721,7 @@ fun AddEditBudgetItemDialog(
 
                 HorizontalDivider()
 
-                Text("How Often", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.item_how_often), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -743,7 +752,7 @@ fun AddEditBudgetItemDialog(
                                     }
                                 }
                             },
-                            label = { Text(freq.displayName, maxLines = 1, softWrap = false) }
+                            label = { Text(freq.localizedName(), maxLines = 1, softWrap = false) }
                         )
                     }
                 }
@@ -765,12 +774,12 @@ fun AddEditBudgetItemDialog(
                     Text(
                         text = if (frequency == RecurrenceFrequency.ONE_TIME) {
                             if (isPaybackSplitActive) {
-                                "Expense Date: ${Formatters.formatDate(startDate)}"
+                                stringResource(R.string.item_expense_date_value, Formatters.formatDate(startDate))
                             } else {
-                                "Date: ${Formatters.formatDate(startDate)}"
+                                stringResource(R.string.label_date_value, Formatters.formatDate(startDate))
                             }
                         } else {
-                            "First Due Date: ${Formatters.formatDate(startDate)}"
+                            stringResource(R.string.label_first_due_date_value, Formatters.formatDate(startDate))
                         },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -778,7 +787,7 @@ fun AddEditBudgetItemDialog(
                 }
 
                 if (frequency == RecurrenceFrequency.ONE_TIME && kind.isExpense) {
-                    Text("Payback Plan", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.item_payback_plan), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -792,14 +801,14 @@ fun AddEditBudgetItemDialog(
                                         paybackSplitCountText = "2"
                                     }
                                 },
-                                label = { Text(option.displayName, maxLines = 1, softWrap = false) }
+                                label = { Text(option.localizedName(), maxLines = 1, softWrap = false) }
                             )
                         }
                     }
 
                     if (paybackSplitFrequency != OneTimePaybackFrequency.NONE) {
                         Text(
-                            text = "Number of ${paybackSplitFrequency.displayName} Payments",
+                            text = stringResource(R.string.item_num_payback_payments, paybackSplitFrequency.localizedName()),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -818,7 +827,7 @@ fun AddEditBudgetItemDialog(
                         OutlinedTextField(
                             value = paybackSplitCountText,
                             onValueChange = { paybackSplitCountText = it.filter(Char::isDigit).take(2) },
-                            label = { Text("Payments (2–60)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            label = { Text(stringResource(R.string.item_payments_range_label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
@@ -841,7 +850,7 @@ fun AddEditBudgetItemDialog(
                             Icon(AppIcons.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Payback Starts On: ${Formatters.formatDate(paybackStartDate)}",
+                                text = stringResource(R.string.item_payback_starts_on, Formatters.formatDate(paybackStartDate)),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -850,7 +859,7 @@ fun AddEditBudgetItemDialog(
                 }
 
                 if (frequency == RecurrenceFrequency.WEEKLY) {
-                    Text("Day of Week", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.item_day_of_week), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         DayOfWeek.entries.forEach { dow ->
                             FilterChip(
@@ -866,8 +875,8 @@ fun AddEditBudgetItemDialog(
                     OutlinedTextField(
                         value = intervalText,
                         onValueChange = { intervalText = it.filter(Char::isDigit) },
-                        label = { Text("Repeat every (weeks)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        supportingText = { Text("1 = every week, 2 = every two weeks") },
+                        label = { Text(stringResource(R.string.item_repeat_weeks), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        supportingText = { Text(stringResource(R.string.item_repeat_weeks_help)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
@@ -875,7 +884,7 @@ fun AddEditBudgetItemDialog(
                 }
 
                 if (frequency == RecurrenceFrequency.MONTHLY || frequency == RecurrenceFrequency.YEARLY) {
-                    Text("Schedule Pattern", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.item_schedule_pattern), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         MonthlyScheduleMode.entries.forEach { mode ->
                             FilterChip(
@@ -904,13 +913,13 @@ fun AddEditBudgetItemDialog(
                                         )
                                     }
                                 },
-                                label = { Text(mode.displayName, maxLines = 1, softWrap = false) }
+                                label = { Text(mode.localizedName(), maxLines = 1, softWrap = false) }
                             )
                         }
                     }
 
                     if (frequency == RecurrenceFrequency.YEARLY && scheduleMode == MonthlyScheduleMode.NTH_WEEKDAY) {
-                        Text("Month", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.item_month_label), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             for (m in 1..12) {
                                 FilterChip(
@@ -936,8 +945,8 @@ fun AddEditBudgetItemDialog(
                                         syncStartDateFromRecurrence(targetDayOfMonth = d)
                                     }
                                 },
-                                label = { Text("Day of Month (1–31)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                supportingText = { Text("Days that don't exist in shorter months move to the last day of the month.") },
+                                label = { Text(stringResource(R.string.item_day_of_month_label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                supportingText = { Text(stringResource(R.string.item_day_of_month_help)) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
@@ -945,7 +954,7 @@ fun AddEditBudgetItemDialog(
                         }
                     } else {
                         Text(
-                            "Pick which weeks of the month (e.g., 2nd & 4th Friday)",
+                            stringResource(R.string.item_nth_weekday_help),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -963,11 +972,11 @@ fun AddEditBudgetItemDialog(
                                         selectedOrdinals = nextOrdinals
                                         syncStartDateFromRecurrence(targetOrdinals = nextOrdinals)
                                     },
-                                    label = { Text(ord.shortLabel, maxLines = 1, softWrap = false) }
+                                    label = { Text(ord.localizedName(), maxLines = 1, softWrap = false) }
                                 )
                             }
                         }
-                        Text("Day of Week", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.item_day_of_week), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             DayOfWeek.entries.forEach { dow ->
                                 FilterChip(
@@ -987,17 +996,19 @@ fun AddEditBudgetItemDialog(
                         onValueChange = { intervalText = it.filter(Char::isDigit) },
                         label = {
                             Text(
-                                text = if (frequency == RecurrenceFrequency.MONTHLY) {
-                                    "Repeat every (months)"
-                                } else {
-                                    "Repeat every (years)"
-                                },
+                                text = stringResource(
+                                    if (frequency == RecurrenceFrequency.MONTHLY) {
+                                        R.string.item_repeat_months
+                                    } else {
+                                        R.string.item_repeat_years
+                                    }
+                                ),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         },
                         supportingText = {
-                            Text(if (frequency == RecurrenceFrequency.MONTHLY) "1 = every month, 3 = quarterly" else "1 = every year")
+                            Text(stringResource(if (frequency == RecurrenceFrequency.MONTHLY) R.string.item_repeat_months_help else R.string.item_repeat_years_help))
                         },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
@@ -1028,7 +1039,7 @@ fun AddEditBudgetItemDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Link to Card or Loan",
+                            text = stringResource(R.string.item_link_card_or_loan),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.weight(1f)
@@ -1040,12 +1051,13 @@ fun AddEditBudgetItemDialog(
                             ) {
                                 Icon(AppIcons.Add, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(modifier = Modifier.width(3.dp))
-                                Text("Add Card/Loan", style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
+                                Text(stringResource(R.string.item_add_card_loan), style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
                             }
                         }
                     }
 
                     if (debts.isNotEmpty()) {
+                        val noneLabel = stringResource(R.string.action_none)
                         ExposedDropdownMenuBox(
                             expanded = debtDropdownExpanded,
                             onExpandedChange = { debtDropdownExpanded = !debtDropdownExpanded }
@@ -1053,11 +1065,11 @@ fun AddEditBudgetItemDialog(
                             OutlinedTextField(
                                 value = linkedDebt?.let {
                                     "${it.name} (${Formatters.formatCents(it.currentBalanceCents)})"
-                                } ?: "None",
+                                } ?: noneLabel,
                                 onValueChange = {},
                                 readOnly = true,
                                 singleLine = true,
-                                label = { Text("Card or Loan (Optional)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                label = { Text(stringResource(R.string.item_card_loan_optional), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = debtDropdownExpanded) },
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1068,7 +1080,7 @@ fun AddEditBudgetItemDialog(
                                 onDismissRequest = { debtDropdownExpanded = false }
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text("None", maxLines = 1, softWrap = false) },
+                                    text = { Text(noneLabel, maxLines = 1, softWrap = false) },
                                     onClick = {
                                         linkedDebtId = null
                                         linkedPromoId = null
@@ -1080,7 +1092,7 @@ fun AddEditBudgetItemDialog(
                                     DropdownMenuItem(
                                         text = {
                                             Text(
-                                                text = "${debt.name} • ${debt.debtType.displayName} • ${Formatters.formatCents(debt.currentBalanceCents)}",
+                                                text = "${debt.name} • ${debt.debtType.localizedName()} • ${Formatters.formatCents(debt.currentBalanceCents)}",
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -1094,7 +1106,7 @@ fun AddEditBudgetItemDialog(
                                                 kind = ItemKind.DEBT_PAYMENT
                                             }
                                             if (title.isBlank()) {
-                                                title = "${debt.name} Payment"
+                                                title = resources.getString(R.string.item_default_payment_title, debt.name)
                                             }
                                             if (amountText.isBlank() && debt.minimumPaymentCents > 0L) {
                                                 amountText = Formatters.centsToInputString(debt.minimumPaymentCents)
@@ -1109,18 +1121,19 @@ fun AddEditBudgetItemDialog(
                     }
 
                     if (linkedDebt != null && debtActivePromos.isNotEmpty()) {
+                        val regularBalLabel = stringResource(R.string.item_regular_card_balance)
                         ExposedDropdownMenuBox(
                             expanded = promoDropdownExpanded,
                             onExpandedChange = { promoDropdownExpanded = !promoDropdownExpanded }
                         ) {
                             OutlinedTextField(
                                 value = linkedPromo?.let {
-                                    "${it.name} (${Formatters.formatCents(it.currentBalanceCents)} at 0%)"
-                                } ?: "Regular Card Balance",
+                                    stringResource(R.string.item_promo_dropdown_value, it.name, Formatters.formatCents(it.currentBalanceCents))
+                                } ?: regularBalLabel,
                                 onValueChange = {},
                                 readOnly = true,
                                 singleLine = true,
-                                label = { Text("Target 0% Promo (Optional)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                label = { Text(stringResource(R.string.item_target_promo_optional), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = promoDropdownExpanded) },
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1131,7 +1144,7 @@ fun AddEditBudgetItemDialog(
                                 onDismissRequest = { promoDropdownExpanded = false }
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text("Regular Card Balance", maxLines = 1, softWrap = false) },
+                                    text = { Text(regularBalLabel, maxLines = 1, softWrap = false) },
                                     onClick = {
                                         linkedPromoId = null
                                         promoDropdownExpanded = false
@@ -1142,7 +1155,12 @@ fun AddEditBudgetItemDialog(
                                     DropdownMenuItem(
                                         text = {
                                             Text(
-                                                text = "${promo.name} • ${Formatters.formatCents(promo.currentBalanceCents)} (Pay ${Formatters.formatCents(pSummary.requiredMonthlyPaymentCents)}/mo)",
+                                                text = stringResource(
+                                                    R.string.item_promo_dropdown_item,
+                                                    promo.name,
+                                                    Formatters.formatCents(promo.currentBalanceCents),
+                                                    Formatters.formatCents(pSummary.requiredMonthlyPaymentCents)
+                                                ),
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -1163,7 +1181,7 @@ fun AddEditBudgetItemDialog(
                                     onClick = { amountText = Formatters.centsToInputString(reqMonthly) },
                                     label = {
                                         Text(
-                                            text = "Set to ${Formatters.formatCents(reqMonthly)}/mo to pay off in time",
+                                            text = stringResource(R.string.item_set_promo_amount_chip, Formatters.formatCents(reqMonthly)),
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -1181,12 +1199,12 @@ fun AddEditBudgetItemDialog(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "Auto-deduct from balance on due date",
+                                    text = stringResource(R.string.item_auto_deduct_title),
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.Medium
                                 )
                                 Text(
-                                    text = "Automatically lowers the balance on the due date (also updates when marked Paid).",
+                                    text = stringResource(R.string.item_auto_deduct_desc),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1214,7 +1232,7 @@ fun AddEditBudgetItemDialog(
 
                 if (kind.isExpense) {
                     HorizontalDivider()
-                    Text("Paycheck Split", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.item_paycheck_split), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -1223,12 +1241,12 @@ fun AddEditBudgetItemDialog(
                             FilterChip(
                                 selected = paycheckSplitCount == option.splitCount,
                                 onClick = { paycheckSplitCount = option.splitCount },
-                                label = { Text(option.label, maxLines = 1, softWrap = false) }
+                                label = { Text(option.localizedName(), maxLines = 1, softWrap = false) }
                             )
                         }
                     }
                     Text(
-                        text = "Auto pays bills in full on their check whenever they fit, and only splits when a bill doesn't fit.",
+                        text = stringResource(R.string.item_paycheck_split_help),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1242,7 +1260,7 @@ fun AddEditBudgetItemDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Linked Account",
+                            text = stringResource(R.string.item_linked_account),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.weight(1f)
@@ -1254,12 +1272,13 @@ fun AddEditBudgetItemDialog(
                             ) {
                                 Icon(AppIcons.Add, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(modifier = Modifier.width(3.dp))
-                                Text("Add Account", style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
+                                Text(stringResource(R.string.item_add_account), style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
                             }
                         }
                     }
 
                     if (sortedAccounts.isNotEmpty()) {
+                        val noneLabel = stringResource(R.string.action_none)
                         ExposedDropdownMenuBox(
                             expanded = accountDropdownExpanded,
                             onExpandedChange = { accountDropdownExpanded = !accountDropdownExpanded }
@@ -1267,11 +1286,11 @@ fun AddEditBudgetItemDialog(
                             OutlinedTextField(
                                 value = linkedAccount?.let {
                                     "${it.name} (${Formatters.formatCents(it.balanceCents)})"
-                                } ?: "None",
+                                } ?: noneLabel,
                                 onValueChange = {},
                                 readOnly = true,
                                 singleLine = true,
-                                label = { Text("Account (Optional)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                label = { Text(stringResource(R.string.item_account_optional), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = accountDropdownExpanded) },
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1282,7 +1301,7 @@ fun AddEditBudgetItemDialog(
                                 onDismissRequest = { accountDropdownExpanded = false }
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text("None", maxLines = 1, softWrap = false) },
+                                    text = { Text(noneLabel, maxLines = 1, softWrap = false) },
                                     onClick = {
                                         linkedAccountId = null
                                         accountDropdownExpanded = false
@@ -1292,7 +1311,7 @@ fun AddEditBudgetItemDialog(
                                     DropdownMenuItem(
                                         text = {
                                             Text(
-                                                text = "${acct.name} • ${acct.type.displayName} (${Formatters.formatCents(acct.balanceCents)})",
+                                                text = "${acct.name} • ${acct.type.localizedName()} (${Formatters.formatCents(acct.balanceCents)})",
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -1306,7 +1325,10 @@ fun AddEditBudgetItemDialog(
                             }
                         }
                         Text(
-                            text = "Updates this account's balance when marked ${if (kind.isIncome) "Received" else "Paid"}.",
+                            text = stringResource(
+                                R.string.item_account_update_hint,
+                                stringResource(if (kind.isIncome) R.string.label_received else R.string.label_paid)
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1316,7 +1338,7 @@ fun AddEditBudgetItemDialog(
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
-                    label = { Text("Notes (Optional)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(stringResource(R.string.label_notes_optional), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     maxLines = 2,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1364,12 +1386,12 @@ fun AddEditBudgetItemDialog(
                     }
                 }
             ) {
-                Text(if (initialItem == null) "Save" else "Save Changes", maxLines = 1, softWrap = false)
+                Text(stringResource(if (initialItem == null) R.string.action_save else R.string.action_save_changes), maxLines = 1, softWrap = false)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", maxLines = 1, softWrap = false)
+                Text(stringResource(R.string.action_cancel), maxLines = 1, softWrap = false)
             }
         }
     )
@@ -1385,7 +1407,7 @@ fun AddEditBudgetItemDialog(
                     linkedPromoId = null
                     autoApplyToDebt = true
                     if (kind == ItemKind.BILL) kind = ItemKind.DEBT_PAYMENT
-                    if (title.isBlank()) title = "${newDebt.name} Payment"
+                    if (title.isBlank()) title = resources.getString(R.string.item_default_payment_title, newDebt.name)
                     if (amountText.isBlank() && newDebt.minimumPaymentCents > 0L) {
                         amountText = Formatters.centsToInputString(newDebt.minimumPaymentCents)
                     }

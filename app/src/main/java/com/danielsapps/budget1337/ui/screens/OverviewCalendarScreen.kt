@@ -1,6 +1,7 @@
 package com.danielsapps.budget1337.ui.screens
 
 import android.app.DatePickerDialog
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -56,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -63,6 +65,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.danielsapps.budget1337.R
 import com.danielsapps.budget1337.data.local.BankAccountEntity
 import com.danielsapps.budget1337.data.local.BudgetItemEntity
 import com.danielsapps.budget1337.data.local.DebtEntity
@@ -88,6 +91,8 @@ import com.danielsapps.budget1337.ui.components.PaycheckCapConfigDialog
 import com.danielsapps.budget1337.ui.components.SimpleFinSyncIconButton
 import com.danielsapps.budget1337.ui.components.SummaryMetricCard
 import com.danielsapps.budget1337.ui.components.ThemeCycleIconButton
+import com.danielsapps.budget1337.ui.i18n.asString
+import com.danielsapps.budget1337.ui.i18n.pluralString
 import com.danielsapps.budget1337.ui.theme.AppIcons
 import com.danielsapps.budget1337.ui.theme.LocalFinanceColors
 import com.danielsapps.budget1337.ui.theme.ThemeMode
@@ -96,10 +101,13 @@ import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.ceil
 
-enum class ScheduleViewMode(val label: String) {
-    BY_DATE("Calendar"),
-    BY_PAYCHECK("By Paycheck"),
-    INSIGHTS("Insights")
+enum class ScheduleViewMode(
+    val label: String,
+    @param:StringRes val labelRes: Int
+) {
+    BY_DATE("Calendar", R.string.cal_view_by_date),
+    BY_PAYCHECK("By Paycheck", R.string.cal_view_by_paycheck),
+    INSIGHTS("Insights", R.string.cal_view_insights)
 }
 
 @Composable
@@ -164,18 +172,20 @@ fun OverviewCalendarScreen(
                         AppBrandIcon(size = 36.dp)
                         Column {
                             Text(
-                                text = "1337 Budgeting",
+                                text = stringResource(R.string.app_name),
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = when (viewMode) {
-                                    ScheduleViewMode.BY_DATE -> "Calendar & Cashflow"
-                                    ScheduleViewMode.BY_PAYCHECK -> "Paycheck Bill & Goal Plan"
-                                    ScheduleViewMode.INSIGHTS -> "Spending Breakdown & Upcoming"
-                                },
+                                text = stringResource(
+                                    when (viewMode) {
+                                        ScheduleViewMode.BY_DATE -> R.string.cal_subtitle_date
+                                        ScheduleViewMode.BY_PAYCHECK -> R.string.cal_subtitle_paycheck
+                                        ScheduleViewMode.INSIGHTS -> R.string.cal_subtitle_insights
+                                    }
+                                ),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -202,7 +212,7 @@ fun OverviewCalendarScreen(
         },
         floatingActionButton = {
             FloatingActionButton(onClick = { onAddItemClick(uiState.selectedDate) }) {
-                Icon(AppIcons.Add, contentDescription = "Add bill or paycheck")
+                Icon(AppIcons.Add, contentDescription = stringResource(R.string.cd_add_bill_or_paycheck))
             }
         }
     ) { padding ->
@@ -228,24 +238,24 @@ fun OverviewCalendarScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     SummaryMetricCard(
-                        label = "Income",
+                        label = stringResource(R.string.cal_metric_income),
                         amountText = Formatters.formatCents(uiState.totalIncomeCents),
                         accentColor = finance.income,
-                        subtitle = "Received ${Formatters.formatCents(uiState.receivedIncomeCents)}",
+                        subtitle = stringResource(R.string.cal_metric_received_sub, Formatters.formatCents(uiState.receivedIncomeCents)),
                         modifier = Modifier.weight(1f)
                     )
                     SummaryMetricCard(
-                        label = "Bills & Debts",
+                        label = stringResource(R.string.cal_metric_bills_debts),
                         amountText = Formatters.formatCents(uiState.totalExpenseCents),
                         accentColor = finance.expense,
-                        subtitle = "Paid ${Formatters.formatCents(uiState.paidExpenseCents)}",
+                        subtitle = stringResource(R.string.cal_metric_paid_sub, Formatters.formatCents(uiState.paidExpenseCents)),
                         modifier = Modifier.weight(1f)
                     )
                     SummaryMetricCard(
-                        label = "Left Over",
+                        label = stringResource(R.string.cal_metric_left_over),
                         amountText = Formatters.formatSignedCents(uiState.netCashflowCents),
                         accentColor = if (uiState.netCashflowCents >= 0) finance.income else finance.expense,
-                        subtitle = Formatters.pluralize(uiState.monthOccurrences.size, "item"),
+                        subtitle = pluralString(uiState.monthOccurrences.size, R.string.count_item_one, R.string.count_item_other),
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -298,7 +308,7 @@ fun OverviewCalendarScreen(
                                     modifier = Modifier.size(16.dp)
                                 )
                             },
-                            label = { Text(mode.label, maxLines = 1, softWrap = false) }
+                            label = { Text(stringResource(mode.labelRes), maxLines = 1, softWrap = false) }
                         )
                     }
                     if (viewMode == ScheduleViewMode.BY_DATE || viewMode == ScheduleViewMode.BY_PAYCHECK) {
@@ -310,7 +320,7 @@ fun OverviewCalendarScreen(
                             },
                             label = {
                                 Text(
-                                    text = "Cap ${uiState.appSettings.maxPaycheckAllocationPercent}%",
+                                    text = stringResource(R.string.cal_chip_cap, uiState.appSettings.maxPaycheckAllocationPercent),
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -326,7 +336,7 @@ fun OverviewCalendarScreen(
                             },
                             label = {
                                 Text(
-                                    text = "Skipped (${uiState.monthSkippedOccurrences.size})",
+                                    text = stringResource(R.string.cal_chip_skipped_count, uiState.monthSkippedOccurrences.size),
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -356,9 +366,9 @@ fun OverviewCalendarScreen(
                         ) {
                             AutoSizeSingleLineText(
                                 text = if (uiState.selectedDate != null) {
-                                    "Scheduled • ${Formatters.formatDate(uiState.selectedDate)}"
+                                    stringResource(R.string.cal_scheduled_date, Formatters.formatDate(uiState.selectedDate))
                                 } else {
-                                    "${Formatters.formatYearMonth(uiState.selectedMonth)} Schedule"
+                                    stringResource(R.string.cal_month_schedule, Formatters.formatYearMonth(uiState.selectedMonth))
                                 },
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
@@ -368,7 +378,7 @@ fun OverviewCalendarScreen(
                             if (calendarSchedule.visibleTotalToSaveCents > 0L) {
                                 Spacer(modifier = Modifier.width(6.dp))
                                 BadgeChip(
-                                    text = "Save ${Formatters.formatCents(calendarSchedule.visibleTotalToSaveCents)}",
+                                    text = stringResource(R.string.cal_badge_save_amount, Formatters.formatCents(calendarSchedule.visibleTotalToSaveCents)),
                                     containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                                     contentColor = MaterialTheme.colorScheme.onTertiaryContainer
                                 )
@@ -379,7 +389,7 @@ fun OverviewCalendarScreen(
                                     onClick = { onSelectDate(null) },
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                                 ) {
-                                    Text("Show All", maxLines = 1, softWrap = false)
+                                    Text(stringResource(R.string.action_show_all), maxLines = 1, softWrap = false)
                                 }
                             }
                         }
@@ -389,12 +399,14 @@ fun OverviewCalendarScreen(
                         item(key = "empty_schedule", contentType = "empty_state") {
                             EmptyStateView(
                                 icon = AppIcons.CalendarMonth,
-                                title = if (uiState.selectedDate != null) {
-                                    "Nothing scheduled on this day"
-                                } else {
-                                    "No bills or paychecks this month"
-                                },
-                                message = "Tap + to add a one-time or recurring bill, card payment, or paycheck."
+                                title = stringResource(
+                                    if (uiState.selectedDate != null) {
+                                        R.string.cal_empty_day_title
+                                    } else {
+                                        R.string.cal_empty_month_title
+                                    }
+                                ),
+                                message = stringResource(R.string.cal_empty_message)
                             )
                         }
                     } else {
@@ -466,7 +478,7 @@ fun OverviewCalendarScreen(
                     if (showSkipped && uiState.monthSkippedOccurrences.isNotEmpty()) {
                         item(key = "skipped_header", contentType = "section_header") {
                             Text(
-                                text = "Skipped Dates (${uiState.monthSkippedOccurrences.size})",
+                                text = stringResource(R.string.cal_skipped_dates_header, uiState.monthSkippedOccurrences.size),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -517,8 +529,8 @@ fun OverviewCalendarScreen(
                         item(key = "empty_paychecks", contentType = "empty_state") {
                             EmptyStateView(
                                 icon = AppIcons.Payments,
-                                title = "No paychecks in ${Formatters.formatYearMonth(uiState.selectedMonth)}",
-                                message = "Add a paycheck or income item to automatically organize bills by paycheck, split large bills, and fund savings goals."
+                                title = stringResource(R.string.cal_empty_paychecks_title, Formatters.formatYearMonth(uiState.selectedMonth)),
+                                message = stringResource(R.string.cal_empty_paychecks_message)
                             )
                         }
                     } else {
@@ -669,20 +681,20 @@ private fun AccountBalancesStrip(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 BalanceStripMetric(
-                    label = "Cash",
+                    label = stringResource(R.string.cal_strip_cash),
                     value = Formatters.formatCents(checkingCents),
                     valueColor = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f)
                 )
                 BalanceStripMetric(
-                    label = "Savings",
+                    label = stringResource(R.string.cal_strip_savings),
                     value = Formatters.formatCents(savingsCents),
                     valueColor = finance.income,
                     modifier = Modifier.weight(1f)
                 )
                 if (showInvestments) {
                     BalanceStripMetric(
-                        label = "Invested",
+                        label = stringResource(R.string.cal_strip_invested),
                         value = Formatters.formatCents(investmentsCents),
                         valueColor = MaterialTheme.colorScheme.tertiary,
                         modifier = Modifier.weight(1f)
@@ -692,7 +704,7 @@ private fun AccountBalancesStrip(
 
             Icon(
                 imageVector = AppIcons.KeyboardArrowRight,
-                contentDescription = "Open Accounts",
+                contentDescription = stringResource(R.string.cd_open_accounts),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp)
             )
@@ -772,7 +784,7 @@ private fun CheckingCushionCard(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "Due Before First Paycheck",
+                        text = stringResource(R.string.cal_due_before_first_paycheck),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         maxLines = 2,
@@ -791,9 +803,13 @@ private fun CheckingCushionCard(
 
             Text(
                 text = if (checkingCovers) {
-                    "Covered by spendable cash balance (${Formatters.formatCents(totalCheckingCents)})"
+                    stringResource(R.string.cal_covered_by_cash, Formatters.formatCents(totalCheckingCents))
                 } else {
-                    "Cash balance (${Formatters.formatCents(totalCheckingCents)}) is short by ${Formatters.formatCents(totalUncoveredCents - totalCheckingCents)}"
+                    stringResource(
+                        R.string.cal_cash_short_by,
+                        Formatters.formatCents(totalCheckingCents),
+                        Formatters.formatCents(totalUncoveredCents - totalCheckingCents)
+                    )
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = if (checkingCovers) finance.income else finance.expense,
@@ -818,7 +834,7 @@ private fun CheckingCushionCard(
                     ) {
                         Icon(
                             imageVector = if (bill.isCompleted) AppIcons.CheckCircle else AppIcons.RadioButtonUnchecked,
-                            contentDescription = "Toggle paid",
+                            contentDescription = stringResource(R.string.cd_toggle_paid),
                             tint = if (bill.isCompleted) finance.income else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
                         )
@@ -832,7 +848,7 @@ private fun CheckingCushionCard(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "Due ${Formatters.formatMonthDay(bill.date)} • Pay from cash",
+                            text = stringResource(R.string.cal_due_pay_from_cash, Formatters.formatMonthDay(bill.date)),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,
@@ -854,7 +870,7 @@ private fun CheckingCushionCard(
                         ) {
                             Icon(
                                 imageVector = AppIcons.SkipNext,
-                                contentDescription = "Delay to next paycheck",
+                                contentDescription = stringResource(R.string.cd_delay_to_next_paycheck),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -889,7 +905,7 @@ private fun PriorMonthCoveredCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Already Set Aside Last Month",
+                    text = stringResource(R.string.cal_already_set_aside_last_month),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
@@ -928,7 +944,11 @@ private fun PriorMonthCoveredCard(
                             )
                         }
                         Text(
-                            text = "${alloc.billOccurrence.item.title} (due ${Formatters.formatMonthDay(alloc.billOccurrence.date)})",
+                            text = stringResource(
+                                R.string.cal_title_due_date,
+                                alloc.billOccurrence.item.title,
+                                Formatters.formatMonthDay(alloc.billOccurrence.date)
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,
@@ -1004,11 +1024,11 @@ private fun PaycheckBucketCard(
                             softWrap = false
                         )
                         if (paycheck.isCompleted) {
-                            BadgeChip("Received", finance.incomeContainer, finance.income)
+                            BadgeChip(stringResource(R.string.label_received), finance.incomeContainer, finance.income)
                         }
                         if (bucket.maxAllocationPercent < 100) {
                             BadgeChip(
-                                text = "${bucket.maxAllocationPercent}% cap",
+                                text = stringResource(R.string.cal_bucket_cap_badge, bucket.maxAllocationPercent),
                                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                             )
@@ -1035,19 +1055,19 @@ private fun PaycheckBucketCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 BucketMiniStat(
-                    label = "For Bills",
+                    label = stringResource(R.string.cal_bucket_for_bills),
                     value = Formatters.formatCents(bucket.totalBillsCents),
                     valueColor = finance.expense,
                     modifier = Modifier.weight(1f)
                 )
                 BucketMiniStat(
-                    label = if (hasPriorityDebt) "Goals / Debt" else "For Goals",
+                    label = stringResource(if (hasPriorityDebt) R.string.cal_bucket_goals_debt else R.string.cal_bucket_for_goals),
                     value = Formatters.formatCents(goalsAndDebtTotalCents),
                     valueColor = MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.weight(1f)
                 )
                 BucketMiniStat(
-                    label = if (bucket.maxAllocationPercent < 100) "Breathing Room" else "Left to Spend",
+                    label = stringResource(if (bucket.maxAllocationPercent < 100) R.string.cal_bucket_breathing_room else R.string.cal_bucket_left_to_spend),
                     value = Formatters.formatSignedCents(bucket.leftoverAfterGoalsCents),
                     valueColor = leftoverColor,
                     modifier = Modifier.weight(1f)
@@ -1057,7 +1077,7 @@ private fun PaycheckBucketCard(
             // Bill, goal, and priority debt allocations
             if (bucket.billAllocations.isEmpty() && bucket.goalAllocations.isEmpty() && bucket.priorityDebtAllocations.isEmpty()) {
                 Text(
-                    text = "No bills, savings goals, or priority debts assigned to this paycheck.",
+                    text = stringResource(R.string.cal_bucket_empty),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1088,7 +1108,7 @@ private fun PaycheckBucketCard(
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
-                            text = "Savings Goals (tap to mark saved)",
+                            text = stringResource(R.string.cal_bucket_goals_header),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.tertiary,
@@ -1119,7 +1139,7 @@ private fun PaycheckBucketCard(
                             modifier = Modifier.size(14.dp)
                         )
                         Text(
-                            text = "Priority Debt Payoff (tap to mark paid)",
+                            text = stringResource(R.string.cal_bucket_priority_debts_header),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = finance.warning,
@@ -1201,7 +1221,7 @@ private fun PaycheckBillRow(
             ) {
                 Icon(
                     imageVector = if (occ.isCompleted) AppIcons.CheckCircle else AppIcons.RadioButtonUnchecked,
-                    contentDescription = if (occ.isCompleted) "Mark pending" else "Mark paid",
+                    contentDescription = stringResource(if (occ.isCompleted) R.string.cd_mark_pending else R.string.cd_mark_paid),
                     tint = if (occ.isCompleted) finance.income else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp)
                 )
@@ -1224,21 +1244,21 @@ private fun PaycheckBillRow(
                     ) {
                         if (isPastDue) {
                             BadgeChip(
-                                text = "Past Due",
+                                text = stringResource(R.string.label_past_due),
                                 containerColor = finance.expenseContainer,
                                 contentColor = finance.expense
                             )
                         }
                         if (occ.isDelayedToCheck) {
                             BadgeChip(
-                                text = "Delayed",
+                                text = stringResource(R.string.label_delayed),
                                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                         }
                         occ.installmentLabel?.let { label ->
                             BadgeChip(
-                                text = "Pay $label",
+                                text = stringResource(R.string.label_pay_fraction, label),
                                 containerColor = MaterialTheme.colorScheme.secondaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                             )
@@ -1259,7 +1279,7 @@ private fun PaycheckBillRow(
                             )
                         } else if (allocation.isSaveAside) {
                             BadgeChip(
-                                text = "Save",
+                                text = stringResource(R.string.label_save_short),
                                 containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                                 contentColor = MaterialTheme.colorScheme.onTertiaryContainer
                             )
@@ -1285,7 +1305,7 @@ private fun PaycheckBillRow(
                 ) {
                     Icon(
                         imageVector = AppIcons.SkipNext,
-                        contentDescription = "Delay to next paycheck",
+                        contentDescription = stringResource(R.string.cd_delay_to_next_paycheck),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp)
                     )
@@ -1294,7 +1314,7 @@ private fun PaycheckBillRow(
         }
 
         Text(
-            text = allocation.actionNote,
+            text = allocation.actionNoteUiText.asString(),
             style = MaterialTheme.typography.labelSmall,
             color = if (allocation.isSaveAside) finance.warning else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 2,
@@ -1336,7 +1356,7 @@ private fun PaycheckGoalRow(
             ) {
                 Icon(
                     imageVector = if (allocation.isSavedForPaycheck) AppIcons.CheckCircle else AppIcons.RadioButtonUnchecked,
-                    contentDescription = if (allocation.isSavedForPaycheck) "Undo goal transfer" else "Mark goal saved",
+                    contentDescription = stringResource(if (allocation.isSavedForPaycheck) R.string.cd_undo_goal_transfer else R.string.cd_mark_goal_saved),
                     tint = if (allocation.isSavedForPaycheck) finance.income else MaterialTheme.colorScheme.tertiary,
                     modifier = Modifier.size(18.dp)
                 )
@@ -1353,7 +1373,7 @@ private fun PaycheckGoalRow(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 BadgeChip(
-                    text = if (allocation.isSavedForPaycheck) "Saved" else "Goal",
+                    text = stringResource(if (allocation.isSavedForPaycheck) R.string.label_saved else R.string.label_goal),
                     containerColor = if (allocation.isSavedForPaycheck) {
                         finance.incomeContainer
                     } else {
@@ -1379,7 +1399,7 @@ private fun PaycheckGoalRow(
         }
 
         Text(
-            text = allocation.actionNote,
+            text = allocation.actionNoteUiText.asString(),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 2,
@@ -1406,7 +1426,17 @@ private fun MonthlyCalendarGrid(
     val leadingBlanks = if (firstDay.dayOfWeek == DayOfWeek.SUNDAY) 0 else firstDay.dayOfWeek.value
     val daysInMonth = yearMonth.lengthOfMonth()
     val totalRows = ceil((leadingBlanks + daysInMonth) / 7.0).toInt()
-    val dayHeaders = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+    val dayHeaders = remember {
+        listOf(
+            DayOfWeek.SUNDAY,
+            DayOfWeek.MONDAY,
+            DayOfWeek.TUESDAY,
+            DayOfWeek.WEDNESDAY,
+            DayOfWeek.THURSDAY,
+            DayOfWeek.FRIDAY,
+            DayOfWeek.SATURDAY
+        )
+    }
 
     Card(
         shape = RoundedCornerShape(16.dp),
@@ -1415,9 +1445,9 @@ private fun MonthlyCalendarGrid(
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
             Row(modifier = Modifier.fillMaxWidth()) {
-                dayHeaders.forEach { day ->
+                dayHeaders.forEach { dow ->
                     Text(
-                        text = day,
+                        text = Formatters.dayOfWeekName(dow.value, short = true),
                         modifier = Modifier.weight(1f),
                         textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.labelSmall,
@@ -1539,9 +1569,9 @@ private fun MonthlyCalendarGrid(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    CalendarLegendItem(color = finance.income, label = "Income")
-                    CalendarLegendItem(color = finance.expense, label = "Bills")
-                    CalendarLegendItem(color = finance.warning, label = "To Save")
+                    CalendarLegendItem(color = finance.income, label = stringResource(R.string.cal_legend_income))
+                    CalendarLegendItem(color = finance.expense, label = stringResource(R.string.cal_legend_bills))
+                    CalendarLegendItem(color = finance.warning, label = stringResource(R.string.cal_legend_to_save))
                 }
             }
         }
@@ -1615,7 +1645,7 @@ private fun OccurrenceRowCard(
             IconButton(onClick = onToggleCompleted) {
                 Icon(
                     imageVector = if (occurrence.isCompleted) AppIcons.CheckCircle else AppIcons.RadioButtonUnchecked,
-                    contentDescription = if (occurrence.isCompleted) "Mark pending" else "Mark completed",
+                    contentDescription = stringResource(if (occurrence.isCompleted) R.string.cd_mark_pending else R.string.cd_mark_completed),
                     tint = if (occurrence.isCompleted) finance.income else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -1642,27 +1672,27 @@ private fun OccurrenceRowCard(
                         softWrap = false
                     )
                     BadgeChip(
-                        text = occurrence.item.kind.displayName,
+                        text = occurrence.item.kind.localizedName(),
                         containerColor = chipBg,
                         contentColor = accent
                     )
                     if (isPastDue) {
                         BadgeChip(
-                            text = "Past Due",
+                            text = stringResource(R.string.label_past_due),
                             containerColor = finance.expenseContainer,
                             contentColor = finance.expense
                         )
                     }
                     occurrence.installmentLabel?.let { label ->
                         BadgeChip(
-                            text = "Payment $label",
+                            text = stringResource(R.string.label_payment_fraction, label),
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                     }
                     if (occurrence.isDelayedToCheck) {
                         BadgeChip(
-                            text = if (occurrence.minPaycheckDate != null) "Delayed" else "Moved",
+                            text = stringResource(if (occurrence.minPaycheckDate != null) R.string.label_delayed else R.string.label_moved),
                             containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                             contentColor = MaterialTheme.colorScheme.onTertiaryContainer
                         )
@@ -1729,12 +1759,14 @@ private fun OccurrenceRowCard(
                     minFontSize = 11.sp
                 )
                 Text(
-                    text = when {
-                        occurrence.isCompleted && isIncome -> "Received"
-                        occurrence.isCompleted -> "Paid"
-                        isPastDue -> "Past Due"
-                        else -> "Scheduled"
-                    },
+                    text = stringResource(
+                        when {
+                            occurrence.isCompleted && isIncome -> R.string.label_received
+                            occurrence.isCompleted -> R.string.label_paid
+                            isPastDue -> R.string.label_past_due
+                            else -> R.string.label_scheduled
+                        }
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = if (isPastDue) finance.expense else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -1749,7 +1781,7 @@ private fun OccurrenceRowCard(
                 ) {
                     Icon(
                         imageVector = AppIcons.SkipNext,
-                        contentDescription = "Delay to next paycheck",
+                        contentDescription = stringResource(R.string.cd_delay_to_next_paycheck),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp)
                     )
@@ -1790,7 +1822,11 @@ private fun SkippedOccurrenceCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "${Formatters.formatMonthDay(occurrence.date)} • ${Formatters.formatCents(occurrence.amountCents)} • Skipped",
+                    text = stringResource(
+                        R.string.cal_skipped_row_meta,
+                        Formatters.formatMonthDay(occurrence.date),
+                        Formatters.formatCents(occurrence.amountCents)
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -1801,7 +1837,7 @@ private fun SkippedOccurrenceCard(
             TextButton(onClick = onRestore) {
                 Icon(AppIcons.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Restore", maxLines = 1, softWrap = false)
+                Text(stringResource(R.string.action_restore), maxLines = 1, softWrap = false)
             }
         }
     }
@@ -1846,13 +1882,17 @@ private fun MonthlyCashflowInsightsCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Cashflow Split",
+                    text = stringResource(R.string.insights_cashflow_split),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
                 if (savingsRatePct != null) {
                     BadgeChip(
-                        text = if (savingsRatePct >= 0) "$savingsRatePct% left over" else "${-savingsRatePct}% over income",
+                        text = if (savingsRatePct >= 0) {
+                            stringResource(R.string.insights_percent_left_over, savingsRatePct)
+                        } else {
+                            stringResource(R.string.insights_percent_over_income, -savingsRatePct)
+                        },
                         containerColor = if (savingsRatePct >= 0) finance.incomeContainer else finance.expenseContainer,
                         contentColor = if (savingsRatePct >= 0) finance.income else finance.expense
                     )
@@ -1875,7 +1915,7 @@ private fun MonthlyCashflowInsightsCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Paid So Far",
+                        text = stringResource(R.string.insights_paid_so_far),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1893,7 +1933,7 @@ private fun MonthlyCashflowInsightsCard(
                     horizontalAlignment = Alignment.End
                 ) {
                     Text(
-                        text = "Received Income",
+                        text = stringResource(R.string.insights_received_income),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1909,7 +1949,7 @@ private fun MonthlyCashflowInsightsCard(
 
             if (netCashflowCents < 0L) {
                 Text(
-                    text = "Scheduled bills exceed scheduled income by ${Formatters.formatCents(-netCashflowCents)} this month.",
+                    text = stringResource(R.string.insights_bills_exceed_income, Formatters.formatCents(-netCashflowCents)),
                     style = MaterialTheme.typography.labelSmall,
                     color = finance.expense
                 )
@@ -1922,13 +1962,14 @@ private fun MonthlyCashflowInsightsCard(
 private fun SpendingByCategoryCard(
     occurrences: List<ScheduledOccurrence>
 ) {
+    val context = LocalContext.current
     val finance = LocalFinanceColors.current
     val expenses = remember(occurrences) { occurrences.filter { it.item.kind.isExpense } }
     val totalExpenseCents = remember(expenses) { expenses.sumOf { it.amountCents }.coerceAtLeast(1L) }
 
-    val breakdown = remember(expenses) {
+    val breakdown = remember(expenses, context) {
         expenses
-            .groupBy { it.item.category.trim().ifBlank { it.item.kind.displayName } }
+            .groupBy { it.item.category.trim().ifBlank { it.item.kind.localizedName(context) } }
             .map { (category, list) ->
                 val total = list.sumOf { it.amountCents }
                 val paid = list.filter { it.isCompleted }.sumOf { it.amountCents }
@@ -1949,14 +1990,14 @@ private fun SpendingByCategoryCard(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "Spending by Category",
+                text = stringResource(R.string.insights_spending_by_category),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold
             )
 
             if (breakdown.isEmpty()) {
                 Text(
-                    text = "No scheduled bills or debt payments this month yet.",
+                    text = stringResource(R.string.insights_no_expenses),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1971,7 +2012,7 @@ private fun SpendingByCategoryCard(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "$category ($pct%)",
+                                text = stringResource(R.string.insights_category_share, category, pct),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
@@ -1998,7 +2039,11 @@ private fun SpendingByCategoryCard(
                         )
                         if (paidCents > 0L) {
                             Text(
-                                text = "Paid ${Formatters.formatCents(paidCents)} of ${Formatters.formatCents(totalCents)}",
+                                text = stringResource(
+                                    R.string.insights_paid_of,
+                                    Formatters.formatCents(paidCents),
+                                    Formatters.formatCents(totalCents)
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = finance.income
                             )
@@ -2053,7 +2098,11 @@ private fun UpcomingItemsInsightsCard(
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    text = if (isCurrentMonth) "Upcoming (Next 7 Days)" else "Pending in ${Formatters.formatYearMonth(selectedMonth)}",
+                    text = if (isCurrentMonth) {
+                        stringResource(R.string.insights_upcoming_7_days)
+                    } else {
+                        stringResource(R.string.insights_pending_in_month, Formatters.formatYearMonth(selectedMonth))
+                    },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -2061,7 +2110,7 @@ private fun UpcomingItemsInsightsCard(
 
             if (upcoming.isEmpty()) {
                 Text(
-                    text = if (isCurrentMonth) "All caught up for the next 7 days!" else "All scheduled items are completed.",
+                    text = stringResource(if (isCurrentMonth) R.string.insights_all_caught_up else R.string.insights_all_completed),
                     style = MaterialTheme.typography.bodySmall,
                     color = finance.income
                 )
@@ -2083,7 +2132,7 @@ private fun UpcomingItemsInsightsCard(
                         ) {
                             Icon(
                                 imageVector = AppIcons.RadioButtonUnchecked,
-                                contentDescription = "Mark completed",
+                                contentDescription = stringResource(R.string.cd_mark_completed),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -2097,7 +2146,7 @@ private fun UpcomingItemsInsightsCard(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "${Formatters.formatMonthDay(occ.date)} • ${occ.item.kind.displayName}",
+                                text = "${Formatters.formatMonthDay(occ.date)} • ${occ.item.kind.localizedName()}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -2154,14 +2203,17 @@ private fun OccurrenceDetailDialog(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+                val dateHeader = if (effectiveDate != occurrence.scheduledDate) {
+                    stringResource(
+                        R.string.occ_moved_from,
+                        Formatters.formatDate(effectiveDate),
+                        Formatters.formatMonthDay(occurrence.scheduledDate)
+                    )
+                } else {
+                    Formatters.formatDate(effectiveDate)
+                }
                 Text(
-                    text = buildString {
-                        append(Formatters.formatDate(effectiveDate))
-                        if (effectiveDate != occurrence.scheduledDate) {
-                            append(" (moved from ${Formatters.formatMonthDay(occurrence.scheduledDate)})")
-                        }
-                        append(" • ${occurrence.item.kind.displayName}")
-                    },
+                    text = "$dateHeader • ${occurrence.item.kind.localizedName()}",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -2177,7 +2229,7 @@ private fun OccurrenceDetailDialog(
                 OutlinedTextField(
                     value = amountText,
                     onValueChange = { amountText = it },
-                    label = { Text("Amount for This Date ($)") },
+                    label = { Text(stringResource(R.string.occ_amount_this_date)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     isError = parsedCents == null || parsedCents < 0L,
@@ -2204,14 +2256,14 @@ private fun OccurrenceDetailDialog(
                         Icon(AppIcons.CalendarToday, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Date: ${Formatters.formatDate(effectiveDate)}",
+                            text = stringResource(R.string.label_date_value, Formatters.formatDate(effectiveDate)),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                     if (effectiveDate != occurrence.scheduledDate) {
                         TextButton(onClick = { effectiveDate = occurrence.scheduledDate }) {
-                            Text("Reset", maxLines = 1, softWrap = false)
+                            Text(stringResource(R.string.action_reset), maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -2219,14 +2271,14 @@ private fun OccurrenceDetailDialog(
                 if (occurrence.item.kind.isExpense && !occurrence.isCompleted) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = "Delay Payment to Another Check",
+                            text = stringResource(R.string.occ_delay_section_title),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
                         occurrence.minPaycheckDate?.let { minCheck ->
                             Text(
-                                text = "Currently assigned to ${Formatters.formatDate(minCheck)} paycheck or later.",
+                                text = stringResource(R.string.occ_assigned_paycheck_note, Formatters.formatDate(minCheck)),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -2242,7 +2294,7 @@ private fun OccurrenceDetailDialog(
                             ) {
                                 Icon(AppIcons.SkipNext, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Next Check", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                                Text(stringResource(R.string.occ_action_next_check), style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                             }
                             if (upcomingPaychecks.isNotEmpty()) {
                                 OutlinedButton(
@@ -2252,7 +2304,7 @@ private fun OccurrenceDetailDialog(
                                     Icon(AppIcons.Payments, contentDescription = null, modifier = Modifier.size(15.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = if (showPaycheckPicker) "Hide Checks" else "Pick Check",
+                                        text = stringResource(if (showPaycheckPicker) R.string.occ_action_hide_checks else R.string.occ_action_pick_check),
                                         style = MaterialTheme.typography.labelMedium,
                                         maxLines = 1,
                                         softWrap = false
@@ -2266,7 +2318,7 @@ private fun OccurrenceDetailDialog(
                                 ) {
                                     Icon(AppIcons.Restore, contentDescription = null, modifier = Modifier.size(15.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("Reset Schedule", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                                    Text(stringResource(R.string.occ_action_reset_schedule), style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                                 }
                             }
                         }
@@ -2299,8 +2351,8 @@ private fun OccurrenceDetailDialog(
                 OutlinedTextField(
                     value = noteText,
                     onValueChange = { noteText = it },
-                    label = { Text("Note for This Date (Optional)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    placeholder = { Text("Confirmation #, partial payment, etc.", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = { Text(stringResource(R.string.occ_note_label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    placeholder = { Text(stringResource(R.string.occ_note_placeholder), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -2311,7 +2363,7 @@ private fun OccurrenceDetailDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (occurrence.item.kind.isIncome) "Mark as Received" else "Mark as Paid",
+                        text = stringResource(if (occurrence.item.kind.isIncome) R.string.occ_mark_as_received else R.string.occ_mark_as_paid),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         maxLines = 2,
@@ -2323,7 +2375,11 @@ private fun OccurrenceDetailDialog(
 
                 if (linkedAccount != null) {
                     Text(
-                        text = "Linked Account: ${linkedAccount.name} (${Formatters.formatCents(linkedAccount.balanceCents)}). Marking ${if (occurrence.item.kind.isIncome) "received adds" else "paid deducts"} this amount automatically.",
+                        text = stringResource(
+                            if (occurrence.item.kind.isIncome) R.string.occ_linked_account_adds else R.string.occ_linked_account_deducts,
+                            linkedAccount.name,
+                            Formatters.formatCents(linkedAccount.balanceCents)
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -2331,7 +2387,11 @@ private fun OccurrenceDetailDialog(
 
                 if (linkedDebt != null && occurrence.item.kind.isExpense) {
                     Text(
-                        text = "Linked Card / Loan: ${linkedDebt.name} (${Formatters.formatCents(linkedDebt.currentBalanceCents)} left). Marking paid lowers this balance automatically.",
+                        text = stringResource(
+                            R.string.occ_linked_debt_info,
+                            linkedDebt.name,
+                            Formatters.formatCents(linkedDebt.currentBalanceCents)
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -2347,7 +2407,7 @@ private fun OccurrenceDetailDialog(
                             AprInterestEstimateCard(estimate = estimate, debtName = linkedDebt.name)
                         } else if (linkedDebt.currentBalanceCents > 0L) {
                             Text(
-                                text = "Current balance is fully covered by 0% special financing — no standard APR interest right now.",
+                                text = stringResource(R.string.occ_fully_covered_promo),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.tertiary
                             )
@@ -2368,7 +2428,7 @@ private fun OccurrenceDetailDialog(
                     ) {
                         Icon(AppIcons.EventBusy, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Skip Cycle (Don't Pay)", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                        Text(stringResource(R.string.occ_skip_cycle), style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                     }
                     OutlinedButton(
                         onClick = onEditRecurringRule,
@@ -2376,7 +2436,7 @@ private fun OccurrenceDetailDialog(
                     ) {
                         Icon(AppIcons.Edit, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Edit Rule", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+                        Text(stringResource(R.string.occ_edit_rule), style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -2388,12 +2448,12 @@ private fun OccurrenceDetailDialog(
                     onSave(isCompleted, parsedCents ?: occurrence.amountCents, effectiveDate, noteText.trim())
                 }
             ) {
-                Text("Save", maxLines = 1, softWrap = false)
+                Text(stringResource(R.string.action_save), maxLines = 1, softWrap = false)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", maxLines = 1, softWrap = false)
+                Text(stringResource(R.string.action_cancel), maxLines = 1, softWrap = false)
             }
         }
     )

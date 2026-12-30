@@ -26,6 +26,9 @@ A local-first, open-source personal budgeting, paycheck planning, net worth, and
   - Local-only WorkManager reminders for upcoming unpaid bills and expiring 0% financing promos.
   - Optional Device App Lock using your existing Android PIN, pattern, or biometric (`KeyguardManager`).
   - Material 3 Jetpack Compose UI with OLED True Black (`#000000`), Light, and System themes (requires Android 10 / API 29+).
+- **59-Language Localization & Language Picker**
+  - Full 59-language localization across all screens, dialogs, notifications, and spreadsheet/PDF exports, including RTL layout support (Arabic, Hebrew, Persian, Urdu).
+  - Searchable in-app Language picker with Android 13+ per-app locale support (`LocaleManager`), backwards-compatible Android 10–12 locale switching, and System Default mode.
 
 ## Installation & Automatic Updates (Obtainium)
 

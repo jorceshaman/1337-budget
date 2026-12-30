@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,12 +34,14 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
+import com.danielsapps.budget1337.R
 import com.danielsapps.budget1337.domain.CalendarScheduleEntry
 import com.danielsapps.budget1337.domain.Formatters
 import com.danielsapps.budget1337.domain.PriorityDebtPaycheckAllocation
 import com.danielsapps.budget1337.domain.ScheduledOccurrence
 import com.danielsapps.budget1337.ui.components.AutoSizeSingleLineText
 import com.danielsapps.budget1337.ui.components.BadgeChip
+import com.danielsapps.budget1337.ui.i18n.asString
 import com.danielsapps.budget1337.ui.theme.AppIcons
 import com.danielsapps.budget1337.ui.theme.LocalFinanceColors
 import java.time.LocalDate
@@ -92,7 +95,7 @@ internal fun PastDueItemsCard(
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "Past Due (${pastDueOccurrences.size})",
+                        text = stringResource(R.string.cal_past_due_title, pastDueOccurrences.size),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = finance.expense,
@@ -116,7 +119,7 @@ internal fun PastDueItemsCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Unpaid bills from earlier dates — mark paid or delay to your next paycheck.",
+                    text = stringResource(R.string.cal_past_due_subtitle),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
@@ -135,7 +138,7 @@ internal fun PastDueItemsCard(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = if (pastDueOccurrences.size == 1) "Delay to Next Check" else "Delay All",
+                        text = stringResource(if (pastDueOccurrences.size == 1) R.string.cal_delay_to_next_check else R.string.cal_delay_all),
                         style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
                         softWrap = false
@@ -160,7 +163,7 @@ internal fun PastDueItemsCard(
                     ) {
                         Icon(
                             imageVector = AppIcons.RadioButtonUnchecked,
-                            contentDescription = "Mark paid",
+                            contentDescription = stringResource(R.string.cd_mark_paid),
                             tint = finance.expense,
                             modifier = Modifier.size(18.dp)
                         )
@@ -174,7 +177,7 @@ internal fun PastDueItemsCard(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "Due ${Formatters.formatMonthDay(occ.date)} • ${daysLate}d overdue",
+                            text = stringResource(R.string.cal_due_days_overdue, Formatters.formatMonthDay(occ.date), daysLate),
                             style = MaterialTheme.typography.labelSmall,
                             color = finance.expense,
                             maxLines = 1,
@@ -195,7 +198,7 @@ internal fun PastDueItemsCard(
                     ) {
                         Icon(
                             imageVector = AppIcons.SkipNext,
-                            contentDescription = "Delay to next paycheck",
+                            contentDescription = stringResource(R.string.cd_delay_to_next_paycheck),
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
                         )
@@ -266,7 +269,7 @@ internal fun SaveAsideOccurrenceCard(
                         softWrap = false
                     )
                     BadgeChip(
-                        text = "Save Aside",
+                        text = stringResource(R.string.label_save_aside),
                         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         contentColor = MaterialTheme.colorScheme.onTertiaryContainer
                     )
@@ -279,7 +282,7 @@ internal fun SaveAsideOccurrenceCard(
                     }
                     if (bill.isDelayedToCheck) {
                         BadgeChip(
-                            text = "Delayed",
+                            text = stringResource(R.string.label_delayed),
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                         )
@@ -287,7 +290,7 @@ internal fun SaveAsideOccurrenceCard(
                 }
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
-                    text = alloc.actionNote,
+                    text = alloc.actionNoteUiText.asString(),
                     style = MaterialTheme.typography.labelSmall,
                     color = finance.warning,
                     maxLines = 2,
@@ -306,7 +309,7 @@ internal fun SaveAsideOccurrenceCard(
                     minFontSize = 11.sp
                 )
                 Text(
-                    text = if (bill.isCompleted) "Bill Paid" else "To Save",
+                    text = stringResource(if (bill.isCompleted) R.string.label_bill_paid else R.string.label_to_save),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -321,7 +324,7 @@ internal fun SaveAsideOccurrenceCard(
                 ) {
                     Icon(
                         imageVector = AppIcons.SkipNext,
-                        contentDescription = "Delay to next paycheck",
+                        contentDescription = stringResource(R.string.cd_delay_to_next_paycheck),
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp)
                     )
@@ -373,7 +376,7 @@ internal fun GoalSaveOccurrenceCard(
             IconButton(onClick = onToggleSaved) {
                 Icon(
                     imageVector = if (alloc.isSavedForPaycheck) AppIcons.CheckCircle else AppIcons.RadioButtonUnchecked,
-                    contentDescription = if (alloc.isSavedForPaycheck) "Undo goal transfer" else "Mark goal saved",
+                    contentDescription = stringResource(if (alloc.isSavedForPaycheck) R.string.cd_undo_goal_transfer else R.string.cd_mark_goal_saved),
                     tint = if (alloc.isSavedForPaycheck) finance.income else MaterialTheme.colorScheme.tertiary
                 )
             }
@@ -400,7 +403,7 @@ internal fun GoalSaveOccurrenceCard(
                         softWrap = false
                     )
                     BadgeChip(
-                        text = if (alloc.isSavedForPaycheck) "Saved" else "Save for Goal",
+                        text = stringResource(if (alloc.isSavedForPaycheck) R.string.label_saved else R.string.cal_badge_save_for_goal),
                         containerColor = if (alloc.isSavedForPaycheck) {
                             finance.incomeContainer
                         } else {
@@ -415,7 +418,7 @@ internal fun GoalSaveOccurrenceCard(
                 }
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
-                    text = alloc.actionNote,
+                    text = alloc.actionNoteUiText.asString(),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -434,7 +437,7 @@ internal fun GoalSaveOccurrenceCard(
                     minFontSize = 11.sp
                 )
                 Text(
-                    text = if (alloc.isSavedForPaycheck) "Saved" else "To Save",
+                    text = stringResource(if (alloc.isSavedForPaycheck) R.string.label_saved else R.string.label_to_save),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -456,7 +459,11 @@ internal fun PriorityDebtOccurrenceCard(
 ) {
     val finance = LocalFinanceColors.current
     val alloc = entry.allocation
-    val rankLabel = if (alloc.priorityRank > 0) "Priority #${alloc.priorityRank}" else "Priority Debt"
+    val rankLabel = if (alloc.priorityRank > 0) {
+        stringResource(R.string.label_priority_rank, alloc.priorityRank)
+    } else {
+        stringResource(R.string.label_priority_debt)
+    }
 
     Card(
         modifier = Modifier
@@ -488,7 +495,7 @@ internal fun PriorityDebtOccurrenceCard(
             IconButton(onClick = onTogglePaid) {
                 Icon(
                     imageVector = if (alloc.isPaidForPaycheck) AppIcons.CheckCircle else AppIcons.RadioButtonUnchecked,
-                    contentDescription = if (alloc.isPaidForPaycheck) "Undo priority debt payoff" else "Mark priority debt paid",
+                    contentDescription = stringResource(if (alloc.isPaidForPaycheck) R.string.cd_undo_priority_debt_payoff else R.string.cd_mark_priority_debt_paid),
                     tint = if (alloc.isPaidForPaycheck) finance.income else finance.warning
                 )
             }
@@ -515,7 +522,7 @@ internal fun PriorityDebtOccurrenceCard(
                         softWrap = false
                     )
                     BadgeChip(
-                        text = if (alloc.isPaidForPaycheck) "Paid" else rankLabel,
+                        text = if (alloc.isPaidForPaycheck) stringResource(R.string.label_paid) else rankLabel,
                         containerColor = if (alloc.isPaidForPaycheck) {
                             finance.incomeContainer
                         } else {
@@ -529,7 +536,7 @@ internal fun PriorityDebtOccurrenceCard(
                     )
                     if (!alloc.isPaidForPaycheck) {
                         BadgeChip(
-                            text = "Extra Payoff",
+                            text = stringResource(R.string.label_extra_payoff),
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                         )
@@ -537,7 +544,7 @@ internal fun PriorityDebtOccurrenceCard(
                 }
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
-                    text = alloc.actionNote,
+                    text = alloc.actionNoteUiText.asString(),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -556,7 +563,7 @@ internal fun PriorityDebtOccurrenceCard(
                     minFontSize = 11.sp
                 )
                 Text(
-                    text = if (alloc.isPaidForPaycheck) "Paid" else "Pay Extra",
+                    text = stringResource(if (alloc.isPaidForPaycheck) R.string.label_paid else R.string.label_pay_extra),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -576,7 +583,11 @@ internal fun PaycheckPriorityDebtRow(
     onTogglePaid: () -> Unit
 ) {
     val finance = LocalFinanceColors.current
-    val rankLabel = if (allocation.priorityRank > 0) "Priority #${allocation.priorityRank}" else "Priority"
+    val rankLabel = if (allocation.priorityRank > 0) {
+        stringResource(R.string.label_priority_rank, allocation.priorityRank)
+    } else {
+        stringResource(R.string.debt_priority_short)
+    }
 
     Column(
         modifier = Modifier
@@ -602,7 +613,7 @@ internal fun PaycheckPriorityDebtRow(
             ) {
                 Icon(
                     imageVector = if (allocation.isPaidForPaycheck) AppIcons.CheckCircle else AppIcons.RadioButtonUnchecked,
-                    contentDescription = if (allocation.isPaidForPaycheck) "Undo priority debt payoff" else "Mark priority debt paid",
+                    contentDescription = stringResource(if (allocation.isPaidForPaycheck) R.string.cd_undo_priority_debt_payoff else R.string.cd_mark_priority_debt_paid),
                     tint = if (allocation.isPaidForPaycheck) finance.income else finance.warning,
                     modifier = Modifier.size(18.dp)
                 )
@@ -619,7 +630,7 @@ internal fun PaycheckPriorityDebtRow(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 BadgeChip(
-                    text = if (allocation.isPaidForPaycheck) "Paid" else rankLabel,
+                    text = if (allocation.isPaidForPaycheck) stringResource(R.string.label_paid) else rankLabel,
                     containerColor = if (allocation.isPaidForPaycheck) {
                         finance.incomeContainer
                     } else {
@@ -645,7 +656,7 @@ internal fun PaycheckPriorityDebtRow(
         }
 
         Text(
-            text = allocation.actionNote,
+            text = allocation.actionNoteUiText.asString(),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 2,

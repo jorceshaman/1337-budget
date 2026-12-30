@@ -1,5 +1,9 @@
 package com.danielsapps.budget1337.domain
 
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.danielsapps.budget1337.R
 import com.danielsapps.budget1337.data.local.BudgetItemEntity
 import com.danielsapps.budget1337.data.local.DebtEntity
 import com.danielsapps.budget1337.data.local.DebtPromoEntity
@@ -836,10 +840,21 @@ object DebtInterestEngine {
     }
 }
 
-enum class PayoffStrategyMode(val displayName: String, val subtitle: String) {
-    AVALANCHE("Avalanche", "Highest APR first — saves the most interest"),
-    SNOWBALL("Snowball", "Smallest balance first — fastest early wins"),
-    CURRENT_MINIMUMS("Minimums Only", "Minimums without rolling over freed payments")
+enum class PayoffStrategyMode(
+    val displayName: String,
+    val subtitle: String,
+    @param:StringRes val labelRes: Int,
+    @param:StringRes val subtitleRes: Int
+) {
+    AVALANCHE("Avalanche", "Highest APR first — saves the most interest", R.string.strategy_avalanche, R.string.strategy_avalanche_subtitle),
+    SNOWBALL("Snowball", "Smallest balance first — fastest early wins", R.string.strategy_snowball, R.string.strategy_snowball_subtitle),
+    CURRENT_MINIMUMS("Minimums Only", "Minimums without rolling over freed payments", R.string.strategy_minimums, R.string.strategy_minimums_subtitle);
+
+    @Composable
+    fun localizedName(): String = stringResource(labelRes)
+
+    @Composable
+    fun localizedSubtitle(): String = stringResource(subtitleRes)
 }
 
 data class DebtPayoffStep(

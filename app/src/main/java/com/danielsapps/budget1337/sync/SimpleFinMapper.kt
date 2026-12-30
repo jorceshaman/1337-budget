@@ -1,5 +1,6 @@
 package com.danielsapps.budget1337.sync
 
+import com.danielsapps.budget1337.R
 import com.danielsapps.budget1337.data.local.BankAccountEntity
 import com.danielsapps.budget1337.data.local.BudgetItemEntity
 import com.danielsapps.budget1337.data.local.DebtEntity
@@ -17,6 +18,8 @@ import com.danielsapps.budget1337.export.ImportDebtDraft
 import com.danielsapps.budget1337.export.ImportReviewDraft
 import com.danielsapps.budget1337.export.ImportSourceType
 import com.danielsapps.budget1337.export.MergeTargetKind
+import com.danielsapps.budget1337.ui.i18n.UiText
+import com.danielsapps.budget1337.ui.i18n.pluralUiText
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -101,6 +104,44 @@ data class SimpleFinSyncSummary(
         }
         return if (extras.isNotEmpty()) {
             "$base • ${extras.joinToString(" • ")}"
+        } else {
+            base
+        }
+    }
+
+    fun toUiText(): UiText {
+        val parts = buildList {
+            if (accountsUpdated > 0) add(pluralUiText(accountsUpdated, R.string.count_account_one, R.string.count_account_other))
+            if (debtsUpdated > 0) add(pluralUiText(debtsUpdated, R.string.count_card_or_loan_one, R.string.count_card_or_loan_other))
+            if (occurrencesMatched > 0) {
+                add(
+                    UiText.StringResource(
+                        R.string.msg_sfin_synced_matched,
+                        listOf(pluralUiText(occurrencesMatched, R.string.count_bill_or_paycheck_one, R.string.count_bill_or_paycheck_other))
+                    )
+                )
+            }
+        }
+        val base = if (parts.isEmpty()) {
+            UiText.StringResource(R.string.msg_sfin_synced_none)
+        } else {
+            UiText.StringResource(R.string.msg_sfin_synced_parts, listOf(UiText.Joined(parts, ", ")))
+        }
+        val extras = buildList {
+            if (unlinkedAccountsAvailable > 0) {
+                add(
+                    UiText.StringResource(
+                        R.string.msg_sfin_synced_available,
+                        listOf(pluralUiText(unlinkedAccountsAvailable, R.string.count_new_account_one, R.string.count_new_account_other))
+                    )
+                )
+            }
+            if (providerErrors.isNotEmpty()) {
+                add(pluralUiText(providerErrors.size, R.string.count_bank_warning_one, R.string.count_bank_warning_other))
+            }
+        }
+        return if (extras.isNotEmpty()) {
+            UiText.Joined(listOf(base) + extras, " • ")
         } else {
             base
         }
@@ -420,10 +461,48 @@ object SimpleFinMapper {
             }
         }
 
+        val summaryNoteUiText = UiText.Joined(
+            buildList {
+                add(
+                    UiText.StringResource(
+                        if (onlyUnlinkedAccounts) R.string.review_summary_sfin_new else R.string.review_summary_sfin_all,
+                        listOf(
+                            if (onlyUnlinkedAccounts) {
+                                pluralUiText(sourceAccounts.size, R.string.count_new_account_one, R.string.count_new_account_other)
+                            } else {
+                                pluralUiText(sourceAccounts.size, R.string.count_account_one, R.string.count_account_other)
+                            }
+                        )
+                    )
+                )
+                if (detectedRecurring.isNotEmpty()) {
+                    add(
+                        UiText.StringResource(
+                            R.string.review_summary_sfin_recurring,
+                            listOf(pluralUiText(detectedRecurring.size, R.string.count_recurring_pattern_one, R.string.count_recurring_pattern_other))
+                        )
+                    )
+                }
+                if (accountSet.allErrors.isNotEmpty()) {
+                    add(
+                        UiText.StringResource(
+                            R.string.review_summary_sfin_warnings,
+                            listOf(pluralUiText(accountSet.allErrors.size, R.string.count_bank_warning_one, R.string.count_bank_warning_other))
+                        )
+                    )
+                }
+            },
+            separator = ""
+        )
+
         return ImportReviewDraft(
             sourceLabel = if (onlyUnlinkedAccounts) "New SimpleFIN Accounts" else "SimpleFIN Bridge",
             sourceType = ImportSourceType.SIMPLEFIN,
             summaryNote = summaryNote,
+            sourceLabelUiText = UiText.StringResource(
+                if (onlyUnlinkedAccounts) R.string.review_source_new_simplefin else R.string.review_source_simplefin_bridge
+            ),
+            summaryNoteUiText = summaryNoteUiText,
             items = detectedRecurring,
             debts = debts,
             accounts = accounts

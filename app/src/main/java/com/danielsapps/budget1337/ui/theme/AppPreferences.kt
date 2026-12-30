@@ -1,13 +1,21 @@
 package com.danielsapps.budget1337.ui.theme
 
 import android.content.Context
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.edit
+import com.danielsapps.budget1337.R
 import com.danielsapps.budget1337.data.model.SurplusAllocationOrder
+import com.danielsapps.budget1337.ui.i18n.AppLocaleManager
 
-enum class ThemeMode(val label: String) {
-    OLED_BLACK("OLED Black"),
-    SYSTEM("System"),
-    LIGHT("Light")
+enum class ThemeMode(val label: String, @param:StringRes val labelRes: Int) {
+    OLED_BLACK("OLED Black", R.string.theme_oled_black),
+    SYSTEM("System", R.string.theme_system),
+    LIGHT("Light", R.string.theme_light);
+
+    @Composable
+    fun localizedName(): String = stringResource(labelRes)
 }
 
 data class AppSettingsState(
@@ -19,9 +27,40 @@ data class AppSettingsState(
     val surplusAllocationOrder: SurplusAllocationOrder = SurplusAllocationOrder.GOALS_FIRST
 )
 
+class AppPreferencesStore(context: Context) {
+    private val appContext = context.applicationContext
+
+    fun load(): AppSettingsState = AppPreferences.load(appContext)
+
+    fun setBillRemindersEnabled(enabled: Boolean) {
+        AppPreferences.setBillRemindersEnabled(appContext, enabled)
+    }
+
+    fun setReminderDaysAhead(days: Int) {
+        AppPreferences.setReminderDaysAhead(appContext, days)
+    }
+
+    fun setPromoRemindersEnabled(enabled: Boolean) {
+        AppPreferences.setPromoRemindersEnabled(appContext, enabled)
+    }
+
+    fun setAppLockEnabled(enabled: Boolean) {
+        AppPreferences.setAppLockEnabled(appContext, enabled)
+    }
+
+    fun setMaxPaycheckAllocationPercent(percent: Int) {
+        AppPreferences.setMaxPaycheckAllocationPercent(appContext, percent)
+    }
+
+    fun setSurplusAllocationOrder(order: SurplusAllocationOrder) {
+        AppPreferences.setSurplusAllocationOrder(appContext, order)
+    }
+}
+
 object AppPreferences {
     private const val PREFS_NAME = "budget_1337_prefs"
     private const val KEY_THEME_MODE = "theme_mode"
+    private const val KEY_APP_LOCALE = "app_locale_tag"
     private const val KEY_BILL_REMINDERS = "bill_reminders_enabled"
     private const val KEY_REMINDER_DAYS = "reminder_days_ahead"
     private const val KEY_PROMO_REMINDERS = "promo_reminders_enabled"
@@ -32,6 +71,18 @@ object AppPreferences {
     const val MIN_PAYCHECK_ALLOCATION_PERCENT = 50
     const val MAX_PAYCHECK_ALLOCATION_PERCENT = 100
     const val DEFAULT_PAYCHECK_ALLOCATION_PERCENT = 90
+
+    fun loadLanguageTag(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return prefs.getString(KEY_APP_LOCALE, AppLocaleManager.SYSTEM_DEFAULT_TAG)
+            ?: AppLocaleManager.SYSTEM_DEFAULT_TAG
+    }
+
+    fun saveLanguageTag(context: Context, tag: String) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+            putString(KEY_APP_LOCALE, tag)
+        }
+    }
 
     fun loadThemeMode(context: Context): ThemeMode {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

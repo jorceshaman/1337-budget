@@ -4,6 +4,7 @@ import android.app.Application
 import com.danielsapps.budget1337.data.local.BudgetDatabase
 import com.danielsapps.budget1337.data.repository.BudgetRepository
 import com.danielsapps.budget1337.sync.SimpleFinCredentialStore
+import com.danielsapps.budget1337.ui.theme.AppPreferencesStore
 import com.danielsapps.budget1337.worker.BudgetAutomationWorker
 
 class BudgetApplication : Application() {
@@ -18,6 +19,10 @@ class BudgetApplication : Application() {
 
     val simpleFinCredentialStore: SimpleFinCredentialStore by lazy {
         SimpleFinCredentialStore(this)
+    }
+
+    val appPreferencesStore: AppPreferencesStore by lazy {
+        AppPreferencesStore(this)
     }
 
     override fun onCreate() {

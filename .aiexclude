@@ -55,3 +55,7 @@ app/src/main/assets/models/
 *.tar
 *.gz
 *.xz
+
+# Exclude generated translations from AI context
+app/src/main/res/values-*/
+tools/i18n/.translation_cache.sqlite*

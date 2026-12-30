@@ -9,6 +9,7 @@ import android.os.Build
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -56,7 +57,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -70,13 +73,22 @@ import com.danielsapps.budget1337.data.model.SurplusAllocationOrder
 import com.danielsapps.budget1337.domain.Formatters
 import com.danielsapps.budget1337.export.BudgetBackupFile
 import com.danielsapps.budget1337.export.ExportFileHelper
+import com.danielsapps.budget1337.export.PdfReportExporter
+import com.danielsapps.budget1337.export.SpreadsheetExporter
+import com.danielsapps.budget1337.export.SpreadsheetImporter
 import com.danielsapps.budget1337.sync.SimpleFinConnectionState
+import com.danielsapps.budget1337.ui.MonthlyExportData
 import com.danielsapps.budget1337.ui.components.AppBrandIcon
 import com.danielsapps.budget1337.ui.components.AutoSizeSingleLineText
 import com.danielsapps.budget1337.ui.components.BadgeChip
+import com.danielsapps.budget1337.ui.components.LanguagePickerDialog
 import com.danielsapps.budget1337.ui.components.MonthSelectorBar
 import com.danielsapps.budget1337.ui.components.PaycheckCapControlSection
 import com.danielsapps.budget1337.ui.components.SimpleFinSyncIconButton
+import com.danielsapps.budget1337.ui.i18n.AppLocaleManager
+import com.danielsapps.budget1337.ui.i18n.LocalizedException
+import com.danielsapps.budget1337.ui.i18n.UiText
+import com.danielsapps.budget1337.ui.i18n.pluralString
 import com.danielsapps.budget1337.ui.theme.AppIcons
 import com.danielsapps.budget1337.ui.theme.AppSettingsState
 import com.danielsapps.budget1337.ui.theme.LocalFinanceColors
@@ -89,11 +101,12 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
-private enum class DataHubSection(val label: String) {
-    SYNC_IMPORT("Sync & Backup"),
-    EXPORT("Reports"),
-    SETTINGS("Settings")
+private enum class DataHubSection(@param:StringRes val labelRes: Int) {
+    SYNC_IMPORT(R.string.more_tab_sync_backup),
+    EXPORT(R.string.more_tab_reports),
+    SETTINGS(R.string.more_tab_settings)
 }
 
 private data class PendingBackupFile(
@@ -115,14 +128,12 @@ fun ExportBackupScreen(
     onSelectThemeMode: (ThemeMode) -> Unit,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
-    buildXlsxBytes: suspend (YearMonth) -> ByteArray,
-    buildCsvBytes: suspend (YearMonth) -> ByteArray,
-    buildPdfBytes: suspend (YearMonth) -> ByteArray,
+    prepareMonthlyExportData: suspend (YearMonth) -> MonthlyExportData,
     buildBackupBytes: suspend () -> ByteArray,
     parseBackupBytes: (ByteArray) -> Result<BudgetBackupFile>,
     onConfirmRestoreBackup: (BudgetBackupFile) -> Unit,
     onOpenBackupMergeReview: (BudgetBackupFile, String) -> Unit = { _, _ -> },
-    onImportSpreadsheet: (String, ByteArray) -> Unit = { _, _ -> },
+    onImportSpreadsheet: (String, ByteArray, Map<String, String>) -> Unit = { _, _, _ -> },
     simpleFinState: SimpleFinConnectionState = SimpleFinConnectionState(),
     isSimpleFinSyncing: Boolean = false,
     onConnectSimpleFin: (String, Boolean, Boolean) -> Unit = { _, _, _ -> },
@@ -139,9 +150,11 @@ fun ExportBackupScreen(
     onSetMaxPaycheckAllocationPercent: (Int) -> Unit = {},
     onSetSurplusAllocationOrder: (SurplusAllocationOrder) -> Unit = {},
     onPruneOldTransactions: (Int) -> Unit = {},
-    onShowMessage: (String) -> Unit
+    onShowMessage: (UiText) -> Unit
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
+    val configuration = LocalConfiguration.current
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     val finance = LocalFinanceColors.current
@@ -151,8 +164,18 @@ fun ExportBackupScreen(
     var confirmFullOverwrite by remember { mutableStateOf<PendingBackupFile?>(null) }
     var showConnectSimpleFinDialog by remember { mutableStateOf(false) }
     var showDisconnectSimpleFinDialog by remember { mutableStateOf(false) }
+    var showLanguagePickerDialog by remember { mutableStateOf(false) }
     var confirmPruneDays by remember { mutableStateOf<Int?>(null) }
     var pendingEnableReminderType by remember { mutableStateOf<String?>(null) }
+    var selectedLanguageTag by remember(configuration) {
+        mutableStateOf(AppLocaleManager.getSelectedLanguageTag(context))
+    }
+
+    fun errorUiText(err: Throwable): UiText = when (err) {
+        is LocalizedException -> err.uiText
+        else -> err.message?.takeIf { it.isNotBlank() }?.let { UiText.DynamicString(it) }
+            ?: UiText.StringResource(R.string.msg_unknown_error)
+    }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -163,7 +186,7 @@ fun ExportBackupScreen(
                 "promos" -> onSetPromoRemindersEnabled(true)
             }
         } else {
-            onShowMessage("Notification permission denied — reminders remain off")
+            onShowMessage(UiText.StringResource(R.string.msg_notif_permission_denied))
         }
         pendingEnableReminderType = null
     }
@@ -189,15 +212,30 @@ fun ExportBackupScreen(
         if (uri != null) {
             scope.launch {
                 runCatching {
-                    val bytes = buildXlsxBytes(selectedMonth)
+                    val data = prepareMonthlyExportData(selectedMonth)
+                    val bytes = withContext(Dispatchers.IO) {
+                        SpreadsheetExporter.exportToXlsx(
+                            yearMonth = selectedMonth,
+                            occurrences = data.occurrences,
+                            items = data.snapshot.budgetItems,
+                            debts = data.snapshot.debts,
+                            accounts = data.snapshot.bankAccounts,
+                            paycheckPlan = data.paycheckPlan,
+                            debtPromos = data.snapshot.debtPromos,
+                            context = context
+                        )
+                    }
                     withContext(Dispatchers.IO) {
                         context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-                            ?: error("Unable to open output stream")
+                            ?: throw LocalizedException(
+                                UiText.StringResource(R.string.msg_io_open_output_failed),
+                                "Unable to open output stream"
+                            )
                     }
                 }.onSuccess {
-                    onShowMessage("Saved Excel / Google Sheets workbook (.xlsx)")
+                    onShowMessage(UiText.StringResource(R.string.msg_saved_xlsx))
                 }.onFailure {
-                    onShowMessage("Couldn't save workbook: ${it.message}")
+                    onShowMessage(UiText.StringResource(R.string.msg_save_xlsx_failed, listOf(errorUiText(it))))
                 }
             }
         }
@@ -209,15 +247,30 @@ fun ExportBackupScreen(
         if (uri != null) {
             scope.launch {
                 runCatching {
-                    val bytes = buildCsvBytes(selectedMonth)
+                    val data = prepareMonthlyExportData(selectedMonth)
+                    val bytes = withContext(Dispatchers.IO) {
+                        SpreadsheetExporter.exportToCsv(
+                            yearMonth = selectedMonth,
+                            occurrences = data.occurrences,
+                            debts = data.snapshot.debts,
+                            accounts = data.snapshot.bankAccounts,
+                            paycheckPlan = data.paycheckPlan,
+                            debtPromos = data.snapshot.debtPromos,
+                            items = data.snapshot.budgetItems,
+                            context = context
+                        )
+                    }
                     withContext(Dispatchers.IO) {
                         context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-                            ?: error("Unable to open output stream")
+                            ?: throw LocalizedException(
+                                UiText.StringResource(R.string.msg_io_open_output_failed),
+                                "Unable to open output stream"
+                            )
                     }
                 }.onSuccess {
-                    onShowMessage("Saved CSV spreadsheet")
+                    onShowMessage(UiText.StringResource(R.string.msg_saved_csv))
                 }.onFailure {
-                    onShowMessage("Couldn't save CSV: ${it.message}")
+                    onShowMessage(UiText.StringResource(R.string.msg_save_csv_failed, listOf(errorUiText(it))))
                 }
             }
         }
@@ -229,15 +282,30 @@ fun ExportBackupScreen(
         if (uri != null) {
             scope.launch {
                 runCatching {
-                    val bytes = buildPdfBytes(selectedMonth)
+                    val data = prepareMonthlyExportData(selectedMonth)
+                    val bytes = withContext(Dispatchers.IO) {
+                        PdfReportExporter.exportMonthlyPdf(
+                            yearMonth = selectedMonth,
+                            occurrences = data.occurrences,
+                            items = data.snapshot.budgetItems,
+                            debts = data.snapshot.debts,
+                            accounts = data.snapshot.bankAccounts,
+                            paycheckPlan = data.paycheckPlan,
+                            debtPromos = data.snapshot.debtPromos,
+                            context = context
+                        )
+                    }
                     withContext(Dispatchers.IO) {
                         context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-                            ?: error("Unable to open output stream")
+                            ?: throw LocalizedException(
+                                UiText.StringResource(R.string.msg_io_open_output_failed),
+                                "Unable to open output stream"
+                            )
                     }
                 }.onSuccess {
-                    onShowMessage("Saved Calendar PDF report")
+                    onShowMessage(UiText.StringResource(R.string.msg_saved_pdf))
                 }.onFailure {
-                    onShowMessage("Couldn't save PDF: ${it.message}")
+                    onShowMessage(UiText.StringResource(R.string.msg_save_pdf_failed, listOf(errorUiText(it))))
                 }
             }
         }
@@ -252,12 +320,15 @@ fun ExportBackupScreen(
                     val bytes = buildBackupBytes()
                     withContext(Dispatchers.IO) {
                         context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-                            ?: error("Unable to open output stream")
+                            ?: throw LocalizedException(
+                                UiText.StringResource(R.string.msg_io_open_output_failed),
+                                "Unable to open output stream"
+                            )
                     }
                 }.onSuccess {
-                    onShowMessage("Saved backup file (.bak)")
+                    onShowMessage(UiText.StringResource(R.string.msg_saved_bak))
                 }.onFailure {
-                    onShowMessage("Couldn't save backup: ${it.message}")
+                    onShowMessage(UiText.StringResource(R.string.msg_save_bak_failed, listOf(errorUiText(it))))
                 }
             }
         }
@@ -272,14 +343,17 @@ fun ExportBackupScreen(
                     val fileName = resolveDisplayName(context, uri, "backup.bak")
                     val bytes = withContext(Dispatchers.IO) {
                         context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                            ?: error("Unable to read selected file")
+                            ?: throw LocalizedException(
+                                UiText.StringResource(R.string.msg_io_read_file_failed),
+                                "Unable to read selected file"
+                            )
                     }
                     PendingBackupFile(parseBackupBytes(bytes).getOrThrow(), fileName)
                 }
                 result.onSuccess { parsed ->
                     pendingRestore = parsed
                 }.onFailure { err ->
-                    onShowMessage("That backup file couldn't be read: ${err.message}")
+                    onShowMessage(UiText.StringResource(R.string.msg_open_bak_failed, listOf(errorUiText(err))))
                 }
             }
         }
@@ -292,16 +366,21 @@ fun ExportBackupScreen(
             scope.launch {
                 val result = runCatching {
                     val fileName = resolveDisplayName(context, uri, "import.xlsx")
-                    val bytes = withContext(Dispatchers.IO) {
-                        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                            ?: error("Unable to read selected spreadsheet")
+                    val (bytes, aliases) = withContext(Dispatchers.IO) {
+                        val readBytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                            ?: throw LocalizedException(
+                                UiText.StringResource(R.string.msg_io_read_spreadsheet_failed),
+                                "Unable to read selected spreadsheet"
+                            )
+                        val aliasMap = SpreadsheetImporter.buildLocalizedAliases(context)
+                        readBytes to aliasMap
                     }
-                    fileName to bytes
+                    Triple(fileName, bytes, aliases)
                 }
-                result.onSuccess { (fileName, bytes) ->
-                    onImportSpreadsheet(fileName, bytes)
+                result.onSuccess { (fileName, bytes, aliases) ->
+                    onImportSpreadsheet(fileName, bytes, aliases)
                 }.onFailure { err ->
-                    onShowMessage("Couldn't open spreadsheet: ${err.message}")
+                    onShowMessage(UiText.StringResource(R.string.msg_open_spreadsheet_failed, listOf(errorUiText(err))))
                 }
             }
         }
@@ -317,14 +396,14 @@ fun ExportBackupScreen(
                 title = {
                     Column {
                         Text(
-                            text = "More",
+                            text = stringResource(R.string.nav_more),
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "Bank Sync, Backup, Reports & Theme",
+                            text = stringResource(R.string.more_subtitle),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -363,7 +442,7 @@ fun ExportBackupScreen(
                         FilterChip(
                             selected = selectedSection == section,
                             onClick = { selectedSection = section },
-                            label = { Text(section.label, maxLines = 1, softWrap = false) }
+                            label = { Text(stringResource(section.labelRes), maxLines = 1, softWrap = false) }
                         )
                     }
                 }
@@ -375,12 +454,14 @@ fun ExportBackupScreen(
                     item(key = "card_simplefin", contentType = "feature_card") {
                         ExportFeatureCard(
                             icon = AppIcons.CloudSync,
-                            title = "Bank Sync (SimpleFIN)",
-                            description = if (simpleFinState.isConnected) {
-                                "Connected directly from this device via SimpleFIN Bridge. Your login key is stored encrypted with Android Keystore."
-                            } else {
-                                "Sync checking, savings, investments, retirement, HSA, credit cards, and loans using a SimpleFIN Bridge Setup Token."
-                            }
+                            title = stringResource(R.string.simplefin_card_title),
+                            description = stringResource(
+                                if (simpleFinState.isConnected) {
+                                    R.string.simplefin_card_desc_connected
+                                } else {
+                                    R.string.simplefin_card_desc_disconnected
+                                }
+                            )
                         ) {
                             if (simpleFinState.isConnected) {
                                 Row(
@@ -388,14 +469,14 @@ fun ExportBackupScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     BadgeChip(
-                                        text = "Connected",
+                                        text = stringResource(R.string.label_connected),
                                         containerColor = finance.incomeContainer,
                                         contentColor = finance.income
                                     )
                                     val lastSync = simpleFinState.lastSyncEpochMillis
                                     if (lastSync != null && lastSync > 0L) {
                                         Text(
-                                            text = "Synced ${formatEpochMillis(lastSync)}",
+                                            text = stringResource(R.string.simplefin_synced_at, formatEpochMillis(lastSync)),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 2,
@@ -429,7 +510,7 @@ fun ExportBackupScreen(
                                         }
                                         Spacer(modifier = Modifier.width(6.dp))
                                         AutoSizeSingleLineText(
-                                            text = "Sync Chosen",
+                                            text = stringResource(R.string.simplefin_action_sync_chosen),
                                             style = MaterialTheme.typography.labelLarge,
                                             minFontSize = 10.sp
                                         )
@@ -447,7 +528,7 @@ fun ExportBackupScreen(
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         AutoSizeSingleLineText(
-                                            text = "Check New",
+                                            text = stringResource(R.string.simplefin_action_check_new),
                                             style = MaterialTheme.typography.labelLarge,
                                             minFontSize = 10.sp
                                         )
@@ -465,21 +546,21 @@ fun ExportBackupScreen(
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Review All SimpleFIN Accounts", maxLines = 1, softWrap = false)
+                                    Text(stringResource(R.string.simplefin_action_review_all), maxLines = 1, softWrap = false)
                                 }
 
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                                 SwitchSettingRow(
-                                    title = "Auto-mark bills & paychecks from bank activity",
-                                    subtitle = "Automatically mark scheduled bills paid and paychecks received when a posted bank transaction matches (pending charges are ignored).",
+                                    title = stringResource(R.string.simplefin_match_title),
+                                    subtitle = stringResource(R.string.simplefin_match_desc),
                                     checked = simpleFinState.matchPostedTransactions,
                                     onCheckedChange = onSetSimpleFinMatchPosted
                                 )
 
                                 SwitchSettingRow(
-                                    title = "Refresh balances daily",
-                                    subtitle = "Automatically update connected account balances once a day in the background.",
+                                    title = stringResource(R.string.simplefin_auto_sync_title),
+                                    subtitle = stringResource(R.string.simplefin_auto_sync_desc),
                                     checked = simpleFinState.autoSyncDaily,
                                     onCheckedChange = onSetSimpleFinAutoSync
                                 )
@@ -494,7 +575,7 @@ fun ExportBackupScreen(
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Disconnect Bank Sync", maxLines = 1, softWrap = false)
+                                    Text(stringResource(R.string.simplefin_action_disconnect), maxLines = 1, softWrap = false)
                                 }
                             } else {
                                 Button(
@@ -516,7 +597,7 @@ fun ExportBackupScreen(
                                         )
                                     }
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text("Connect SimpleFIN", maxLines = 1, softWrap = false)
+                                    Text(stringResource(R.string.simplefin_action_connect), maxLines = 1, softWrap = false)
                                 }
                             }
                         }
@@ -526,8 +607,8 @@ fun ExportBackupScreen(
                     item(key = "card_import_spreadsheet", contentType = "feature_card") {
                         ExportFeatureCard(
                             icon = AppIcons.UploadFile,
-                            title = "Import from Spreadsheet",
-                            description = "Bring in bills, paychecks, accounts, credit cards, loans, 0% promos, or goals from Excel (.xlsx), Google Sheets, or CSV/TSV. You can review and edit every row before saving."
+                            title = stringResource(R.string.import_card_title),
+                            description = stringResource(R.string.import_card_desc)
                         ) {
                             FilledTonalButton(
                                 onClick = {
@@ -551,7 +632,7 @@ fun ExportBackupScreen(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 AutoSizeSingleLineText(
-                                    text = "Choose Spreadsheet File",
+                                    text = stringResource(R.string.import_choose_spreadsheet),
                                     style = MaterialTheme.typography.labelLarge,
                                     minFontSize = 11.sp
                                 )
@@ -561,24 +642,19 @@ fun ExportBackupScreen(
 
                     // 3. .bak Backup & Restore
                     item(key = "card_backup_restore", contentType = "feature_card") {
-                        val backupDescription = buildString {
-                            append("Back up ")
-                            append(Formatters.pluralize(itemCount, "bill & paycheck", "bills & paychecks"))
-                            append(", ")
-                            append(Formatters.pluralize(accountCount, "account"))
-                            append(", ")
-                            append(Formatters.pluralize(goalCount, "goal"))
-                            append(", ")
-                            append(Formatters.pluralize(debtCount, "card & loan", "cards & loans"))
-                            if (promoCount > 0) {
-                                append(", and ")
-                                append(Formatters.pluralize(promoCount, "0% promo"))
-                            }
-                            append(". When restoring, you can merge changes or replace everything.")
+                        val itemsStr = pluralString(itemCount, R.string.count_bill_paycheck_one, R.string.count_bill_paycheck_other)
+                        val acctsStr = pluralString(accountCount, R.string.count_account_one, R.string.count_account_other)
+                        val goalsStr = pluralString(goalCount, R.string.count_goal_one, R.string.count_goal_other)
+                        val debtsStr = pluralString(debtCount, R.string.count_card_loan_one, R.string.count_card_loan_other)
+                        val backupDescription = if (promoCount > 0) {
+                            val promosStr = pluralString(promoCount, R.string.count_promo_one, R.string.count_promo_other)
+                            stringResource(R.string.backup_desc_with_promos, itemsStr, acctsStr, goalsStr, debtsStr, promosStr)
+                        } else {
+                            stringResource(R.string.backup_desc_without_promos, itemsStr, acctsStr, goalsStr, debtsStr)
                         }
                         ExportFeatureCard(
                             icon = AppIcons.Backup,
-                            title = "Backup & Restore (.bak)",
+                            title = stringResource(R.string.backup_card_title),
                             description = backupDescription
                         ) {
                             Row(
@@ -599,7 +675,7 @@ fun ExportBackupScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     AutoSizeSingleLineText(
-                                        text = "Save Backup",
+                                        text = stringResource(R.string.backup_action_save),
                                         style = MaterialTheme.typography.labelLarge,
                                         minFontSize = 10.sp
                                     )
@@ -618,10 +694,10 @@ fun ExportBackupScreen(
                                                     context,
                                                     uri,
                                                     ExportFileHelper.MIME_BAK,
-                                                    "Share 1337 Budgeting Backup"
+                                                    resources.getString(R.string.backup_chooser_share)
                                                 )
                                             }.onFailure {
-                                                onShowMessage("Share failed: ${it.message}")
+                                                onShowMessage(UiText.StringResource(R.string.msg_share_failed, listOf(errorUiText(it))))
                                             }
                                         }
                                     },
@@ -635,7 +711,7 @@ fun ExportBackupScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     AutoSizeSingleLineText(
-                                        text = "Share Backup",
+                                        text = stringResource(R.string.backup_action_share),
                                         style = MaterialTheme.typography.labelLarge,
                                         minFontSize = 10.sp
                                     )
@@ -652,7 +728,7 @@ fun ExportBackupScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Restore Backup", maxLines = 1, softWrap = false)
+                                Text(stringResource(R.string.backup_action_restore), maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -669,7 +745,7 @@ fun ExportBackupScreen(
                         ) {
                             Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                                 Text(
-                                    text = "Report Month",
+                                    text = stringResource(R.string.reports_month_label),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1
@@ -687,14 +763,26 @@ fun ExportBackupScreen(
                     item(key = "card_export_spreadsheet", contentType = "feature_card") {
                         ExportFeatureCard(
                             icon = AppIcons.TableChart,
-                            title = "Spreadsheet Export (Excel / Sheets)",
-                            description = "Builds a 6-tab workbook with live formulas: Summary, Monthly Schedule, Paycheck Plan, Accounts & Goals, Bills & Rules, and Cards, Loans & 0% Promos — or a flat CSV."
+                            title = stringResource(R.string.reports_spreadsheet_title),
+                            description = stringResource(R.string.reports_spreadsheet_desc)
                         ) {
                             Button(
                                 onClick = {
                                     scope.launch {
                                         runCatching {
-                                            val bytes = buildXlsxBytes(selectedMonth)
+                                            val data = prepareMonthlyExportData(selectedMonth)
+                                            val bytes = withContext(Dispatchers.IO) {
+                                                SpreadsheetExporter.exportToXlsx(
+                                                    yearMonth = selectedMonth,
+                                                    occurrences = data.occurrences,
+                                                    items = data.snapshot.budgetItems,
+                                                    debts = data.snapshot.debts,
+                                                    accounts = data.snapshot.bankAccounts,
+                                                    paycheckPlan = data.paycheckPlan,
+                                                    debtPromos = data.snapshot.debtPromos,
+                                                    context = context
+                                                )
+                                            }
                                             val uri = ExportFileHelper.writeTempExportFile(
                                                 context,
                                                 "1337_budgeting_$selectedMonth.xlsx",
@@ -706,7 +794,7 @@ fun ExportBackupScreen(
                                                 ExportFileHelper.MIME_XLSX
                                             )
                                         }.onFailure {
-                                            onShowMessage("Export failed: ${it.message}")
+                                            onShowMessage(UiText.StringResource(R.string.msg_export_failed, listOf(errorUiText(it))))
                                         }
                                     }
                                 },
@@ -719,7 +807,7 @@ fun ExportBackupScreen(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 AutoSizeSingleLineText(
-                                    text = "Open in Google Sheets (.xlsx)",
+                                    text = stringResource(R.string.reports_open_sheets),
                                     style = MaterialTheme.typography.labelLarge,
                                     minFontSize = 10.5.sp
                                 )
@@ -740,7 +828,7 @@ fun ExportBackupScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     AutoSizeSingleLineText(
-                                        text = "Save .xlsx",
+                                        text = stringResource(R.string.reports_save_xlsx),
                                         style = MaterialTheme.typography.labelLarge,
                                         minFontSize = 10.sp
                                     )
@@ -757,7 +845,7 @@ fun ExportBackupScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     AutoSizeSingleLineText(
-                                        text = "Save .csv",
+                                        text = stringResource(R.string.reports_save_csv),
                                         style = MaterialTheme.typography.labelLarge,
                                         minFontSize = 10.sp
                                     )
@@ -770,8 +858,8 @@ fun ExportBackupScreen(
                     item(key = "card_export_pdf", contentType = "feature_card") {
                         ExportFeatureCard(
                             icon = AppIcons.PictureAsPdf,
-                            title = "PDF Calendar Report",
-                            description = "Page 1 is a printable landscape ${Formatters.formatYearMonth(selectedMonth)} calendar. Following pages include all accounts & net worth, your paycheck plan, savings goals, schedule, and cards & loans."
+                            title = stringResource(R.string.reports_pdf_title),
+                            description = stringResource(R.string.reports_pdf_desc, Formatters.formatYearMonth(selectedMonth))
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -781,7 +869,19 @@ fun ExportBackupScreen(
                                     onClick = {
                                         scope.launch {
                                             runCatching {
-                                                val bytes = buildPdfBytes(selectedMonth)
+                                                val data = prepareMonthlyExportData(selectedMonth)
+                                                val bytes = withContext(Dispatchers.IO) {
+                                                    PdfReportExporter.exportMonthlyPdf(
+                                                        yearMonth = selectedMonth,
+                                                        occurrences = data.occurrences,
+                                                        items = data.snapshot.budgetItems,
+                                                        debts = data.snapshot.debts,
+                                                        accounts = data.snapshot.bankAccounts,
+                                                        paycheckPlan = data.paycheckPlan,
+                                                        debtPromos = data.snapshot.debtPromos,
+                                                        context = context
+                                                    )
+                                                }
                                                 val uri = ExportFileHelper.writeTempExportFile(
                                                     context,
                                                     "1337_budgeting_calendar_$selectedMonth.pdf",
@@ -789,7 +889,7 @@ fun ExportBackupScreen(
                                                 )
                                                 ExportFileHelper.openOrSharePdf(context, uri)
                                             }.onFailure {
-                                                onShowMessage("PDF export failed: ${it.message}")
+                                                onShowMessage(UiText.StringResource(R.string.msg_pdf_export_failed, listOf(errorUiText(it))))
                                             }
                                         }
                                     },
@@ -803,7 +903,7 @@ fun ExportBackupScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     AutoSizeSingleLineText(
-                                        text = "Open / Share",
+                                        text = stringResource(R.string.reports_open_share),
                                         style = MaterialTheme.typography.labelLarge,
                                         minFontSize = 10.sp
                                     )
@@ -822,7 +922,7 @@ fun ExportBackupScreen(
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     AutoSizeSingleLineText(
-                                        text = "Save PDF",
+                                        text = stringResource(R.string.reports_save_pdf),
                                         style = MaterialTheme.typography.labelLarge,
                                         minFontSize = 10.sp
                                     )
@@ -853,26 +953,27 @@ fun ExportBackupScreen(
                                 AppBrandIcon(size = 44.dp, shape = RoundedCornerShape(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "1337 Budgeting",
+                                        text = stringResource(R.string.app_name),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
                                         softWrap = false,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    val summaryLine = buildString {
-                                        append(Formatters.pluralize(itemCount, "bill & paycheck", "bills & paychecks"))
-                                        append(" • ")
-                                        append(Formatters.pluralize(accountCount, "account"))
-                                        append(" • ")
-                                        append(Formatters.pluralize(goalCount, "goal"))
-                                        append(" • ")
-                                        append(Formatters.pluralize(debtCount, "card & loan", "cards & loans"))
-                                        if (promoCount > 0) {
-                                            append(" • ")
-                                            append(Formatters.pluralize(promoCount, "0% promo"))
-                                        }
-                                    }
+                                    val itemsStr = pluralString(itemCount, R.string.count_bill_paycheck_one, R.string.count_bill_paycheck_other)
+                                    val acctsStr = pluralString(accountCount, R.string.count_account_one, R.string.count_account_other)
+                                    val goalsStr = pluralString(goalCount, R.string.count_goal_one, R.string.count_goal_other)
+                                    val debtsStr = pluralString(debtCount, R.string.count_card_loan_one, R.string.count_card_loan_other)
+                                    val promosStr = if (promoCount > 0) {
+                                        pluralString(promoCount, R.string.count_promo_one, R.string.count_promo_other)
+                                    } else null
+                                    val summaryLine = buildList {
+                                        add(itemsStr)
+                                        add(acctsStr)
+                                        add(goalsStr)
+                                        add(debtsStr)
+                                        if (promosStr != null) add(promosStr)
+                                    }.joinToString(" • ")
                                     Text(
                                         text = summaryLine,
                                         style = MaterialTheme.typography.bodySmall,
@@ -889,8 +990,8 @@ fun ExportBackupScreen(
                     item(key = "settings_appearance", contentType = "feature_card") {
                         ExportFeatureCard(
                             icon = AppIcons.Contrast,
-                            title = "Appearance & Theme",
-                            description = "Choose OLED True Black (#000000) for maximum contrast and battery savings, Light mode, or follow your phone's system theme."
+                            title = stringResource(R.string.settings_appearance_title),
+                            description = stringResource(R.string.settings_appearance_desc)
                         ) {
                             Row(
                                 modifier = Modifier
@@ -902,9 +1003,40 @@ fun ExportBackupScreen(
                                     FilterChip(
                                         selected = themeMode == mode,
                                         onClick = { onSelectThemeMode(mode) },
-                                        label = { Text(mode.label, maxLines = 1, softWrap = false) }
+                                        label = { Text(mode.localizedName(), maxLines = 1, softWrap = false) }
                                     )
                                 }
+                            }
+                        }
+                    }
+
+                    // Language Picker
+                    item(key = "settings_language", contentType = "feature_card") {
+                        val displayLocale = configuration.locales[0] ?: Locale.ROOT
+                        val activeLang = AppLocaleManager.findLanguage(selectedLanguageTag)
+                        val activeLangLabel = activeLang?.let {
+                            AppLocaleManager.formatPickerDisplayName(it, displayLocale)
+                        } ?: stringResource(R.string.language_system_default)
+                        ExportFeatureCard(
+                            icon = AppIcons.Language,
+                            title = stringResource(R.string.settings_language_title),
+                            description = stringResource(R.string.settings_language_desc)
+                        ) {
+                            OutlinedButton(
+                                onClick = { showLanguagePickerDialog = true },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(
+                                    AppIcons.Language,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                AutoSizeSingleLineText(
+                                    text = activeLangLabel,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    minFontSize = 10.sp
+                                )
                             }
                         }
                     }
@@ -913,8 +1045,8 @@ fun ExportBackupScreen(
                     item(key = "settings_paycheck_cap", contentType = "feature_card") {
                         ExportFeatureCard(
                             icon = AppIcons.Tune,
-                            title = "Paycheck Limit & Breathing Room",
-                            description = "Control the maximum percentage of each paycheck suggested for bills, savings goals, and priority debt payoffs so you always keep a buffer."
+                            title = stringResource(R.string.settings_paycheck_cap_title),
+                            description = stringResource(R.string.settings_paycheck_cap_desc)
                         ) {
                             PaycheckCapControlSection(
                                 maxAllocationPercent = appSettings.maxPaycheckAllocationPercent,
@@ -929,12 +1061,12 @@ fun ExportBackupScreen(
                     item(key = "settings_reminders", contentType = "feature_card") {
                         ExportFeatureCard(
                             icon = AppIcons.Notifications,
-                            title = "Reminders (Local Only)",
-                            description = "Get on-device alerts for upcoming unpaid bills and expiring 0% special financing promos. Zero cloud servers."
+                            title = stringResource(R.string.settings_reminders_title),
+                            description = stringResource(R.string.settings_reminders_desc)
                         ) {
                             SwitchSettingRow(
-                                title = "Upcoming bill reminders",
-                                subtitle = "Notify once daily when unpaid bills are coming due soon.",
+                                title = stringResource(R.string.settings_bill_reminders_title),
+                                subtitle = stringResource(R.string.settings_bill_reminders_desc),
                                 checked = appSettings.billRemindersEnabled,
                                 onCheckedChange = { enabled ->
                                     if (enabled) {
@@ -950,7 +1082,7 @@ fun ExportBackupScreen(
                             if (appSettings.billRemindersEnabled) {
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(
-                                        text = "Remind me before due date",
+                                        text = stringResource(R.string.settings_remind_days_label),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -961,7 +1093,7 @@ fun ExportBackupScreen(
                                                 onClick = { onSetReminderDaysAhead(days) },
                                                 label = {
                                                     Text(
-                                                        text = Formatters.pluralize(days, "day"),
+                                                        text = pluralString(days, R.string.count_day_one, R.string.count_day_other),
                                                         maxLines = 1,
                                                         softWrap = false
                                                     )
@@ -975,8 +1107,8 @@ fun ExportBackupScreen(
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                             SwitchSettingRow(
-                                title = "0% Promo expiration alerts",
-                                subtitle = "Warn 30 days and 7 days before a 0% special financing deadline.",
+                                title = stringResource(R.string.settings_promo_reminders_title),
+                                subtitle = stringResource(R.string.settings_promo_reminders_desc),
                                 checked = appSettings.promoRemindersEnabled,
                                 onCheckedChange = { enabled ->
                                     if (enabled) {
@@ -1000,20 +1132,22 @@ fun ExportBackupScreen(
 
                         ExportFeatureCard(
                             icon = AppIcons.Lock,
-                            title = "Privacy & App Lock",
-                            description = "Protect your balances and synced accounts with your phone's existing PIN, pattern, fingerprint, or face unlock."
+                            title = stringResource(R.string.settings_app_lock_title),
+                            description = stringResource(R.string.settings_app_lock_desc)
                         ) {
                             SwitchSettingRow(
-                                title = "Require device unlock on open",
-                                subtitle = if (isDeviceSecure) {
-                                    "Locks the app whenever you leave and return."
-                                } else {
-                                    "Set a screen lock in Android Settings first to enable App Lock."
-                                },
+                                title = stringResource(R.string.settings_app_lock_toggle_title),
+                                subtitle = stringResource(
+                                    if (isDeviceSecure) {
+                                        R.string.settings_app_lock_toggle_on
+                                    } else {
+                                        R.string.settings_app_lock_toggle_off
+                                    }
+                                ),
                                 checked = appSettings.appLockEnabled,
                                 onCheckedChange = { enabled ->
                                     if (enabled && !isDeviceSecure) {
-                                        onShowMessage("Set up a phone PIN, pattern, or biometric in Android Settings first")
+                                        onShowMessage(UiText.StringResource(R.string.msg_setup_screen_lock_first))
                                     } else {
                                         onSetAppLockEnabled(enabled)
                                     }
@@ -1026,8 +1160,11 @@ fun ExportBackupScreen(
                     item(key = "settings_storage", contentType = "feature_card") {
                         ExportFeatureCard(
                             icon = AppIcons.Storage,
-                            title = "Transaction Storage",
-                            description = "Currently storing ${Formatters.pluralize(totalTransactionCount, "transaction")} locally across all accounts and cards (SQLite WAL indexed for 100k+ rows). Cleaning up removes only old unmatched synced items — manual entries, matched bills, and account totals are never touched."
+                            title = stringResource(R.string.settings_storage_title),
+                            description = stringResource(
+                                R.string.settings_storage_desc,
+                                pluralString(totalTransactionCount, R.string.count_transaction_one, R.string.count_transaction_other)
+                            )
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1039,7 +1176,7 @@ fun ExportBackupScreen(
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     AutoSizeSingleLineText(
-                                        text = "Clean > 1 Year",
+                                        text = stringResource(R.string.settings_clean_1y),
                                         style = MaterialTheme.typography.labelLarge,
                                         minFontSize = 10.sp
                                     )
@@ -1050,7 +1187,7 @@ fun ExportBackupScreen(
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     AutoSizeSingleLineText(
-                                        text = "Clean > 2 Years",
+                                        text = stringResource(R.string.settings_clean_2y),
                                         style = MaterialTheme.typography.labelLarge,
                                         minFontSize = 10.sp
                                     )
@@ -1062,7 +1199,6 @@ fun ExportBackupScreen(
                     // About & GNU GPLv3 License footer card
                     item(key = "settings_about_license", contentType = "about_card") {
                         val githubUrl = stringResource(R.string.about_github_url)
-                        val openLinkError = stringResource(R.string.about_open_link_error)
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(16.dp),
@@ -1113,7 +1249,7 @@ fun ExportBackupScreen(
                                 OutlinedButton(
                                     onClick = {
                                         runCatching { uriHandler.openUri(githubUrl) }
-                                            .onFailure { onShowMessage(openLinkError) }
+                                            .onFailure { onShowMessage(UiText.StringResource(R.string.about_open_link_error)) }
                                     },
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -1139,13 +1275,24 @@ fun ExportBackupScreen(
         }
     }
 
+    if (showLanguagePickerDialog) {
+        LanguagePickerDialog(
+            currentTag = selectedLanguageTag,
+            onSelectLanguage = { newTag ->
+                selectedLanguageTag = newTag
+                AppLocaleManager.setSelectedLanguageTag(context, newTag)
+            },
+            onDismiss = { showLanguagePickerDialog = false }
+        )
+    }
+
     confirmPruneDays?.let { days ->
-        val label = if (days >= 730) "2 years" else "1 year"
+        val label = stringResource(if (days >= 730) R.string.settings_clean_2y_label else R.string.settings_clean_1y_label)
         AlertDialog(
             onDismissRequest = { confirmPruneDays = null },
-            title = { Text("Clean Up Old Synced Items?", fontWeight = FontWeight.Bold, maxLines = 2) },
+            title = { Text(stringResource(R.string.settings_clean_title), fontWeight = FontWeight.Bold, maxLines = 2) },
             text = {
-                Text("This permanently removes unmatched SimpleFIN items older than $label. Your account balances, manual entries, and items matched to bills/income are kept.")
+                Text(stringResource(R.string.settings_clean_msg, label))
             },
             confirmButton = {
                 Button(
@@ -1154,12 +1301,12 @@ fun ExportBackupScreen(
                         confirmPruneDays = null
                     }
                 ) {
-                    Text("Clean Up", maxLines = 1, softWrap = false)
+                    Text(stringResource(R.string.action_clean_up), maxLines = 1, softWrap = false)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { confirmPruneDays = null }) {
-                    Text("Cancel", maxLines = 1, softWrap = false)
+                    Text(stringResource(R.string.action_cancel), maxLines = 1, softWrap = false)
                 }
             }
         )
@@ -1172,7 +1319,7 @@ fun ExportBackupScreen(
             onDismissRequest = { pendingRestore = null },
             title = {
                 Text(
-                    text = "Restore Backup",
+                    text = stringResource(R.string.backup_restore_title),
                     fontWeight = FontWeight.Bold,
                     maxLines = 2
                 )
@@ -1183,21 +1330,24 @@ fun ExportBackupScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Found in \"${pending.fileName}\":",
+                        text = stringResource(R.string.backup_found_in, pending.fileName),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold
                     )
-                    Text("• ${Formatters.pluralize(backup.budgetItems.size, "bill & paycheck", "bills & paychecks")}")
-                    Text("• ${Formatters.pluralize(backup.bankAccounts.size, "account")}")
-                    Text("• ${Formatters.pluralize(backup.savingsGoals.size, "savings goal")}")
+                    Text(stringResource(R.string.backup_found_line, pluralString(backup.budgetItems.size, R.string.count_bill_paycheck_one, R.string.count_bill_paycheck_other)))
+                    Text(stringResource(R.string.backup_found_line, pluralString(backup.bankAccounts.size, R.string.count_account_one, R.string.count_account_other)))
+                    Text(stringResource(R.string.backup_found_line, pluralString(backup.savingsGoals.size, R.string.count_savings_goal_one, R.string.count_savings_goal_other)))
                     Text(
-                        "• ${Formatters.pluralize(backup.debts.size, "card & loan", "cards & loans")} & " +
-                            Formatters.pluralize(backup.debtPromos.size, "0% promo")
+                        stringResource(
+                            R.string.backup_found_debts_promos,
+                            pluralString(backup.debts.size, R.string.count_card_loan_one, R.string.count_card_loan_other),
+                            pluralString(backup.debtPromos.size, R.string.count_promo_one, R.string.count_promo_other)
+                        )
                     )
-                    Text("• ${Formatters.pluralize(backup.occurrences.size, "payment record")}")
+                    Text(stringResource(R.string.backup_found_line, pluralString(backup.occurrences.size, R.string.count_payment_record_one, R.string.count_payment_record_other)))
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "You can review and merge entries into your current data (choosing how to handle any duplicates), or replace everything on this device.",
+                        text = stringResource(R.string.backup_restore_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1209,7 +1359,7 @@ fun ExportBackupScreen(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Review & Merge with Current Data")
+                        Text(stringResource(R.string.backup_action_review_merge))
                     }
                     OutlinedButton(
                         onClick = {
@@ -1218,13 +1368,13 @@ fun ExportBackupScreen(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Replace Everything on This Device")
+                        Text(stringResource(R.string.backup_action_replace_all))
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { pendingRestore = null }) {
-                    Text("Cancel", maxLines = 1, softWrap = false)
+                    Text(stringResource(R.string.action_cancel), maxLines = 1, softWrap = false)
                 }
             }
         )
@@ -1235,11 +1385,9 @@ fun ExportBackupScreen(
         val backup = pending.backup
         AlertDialog(
             onDismissRequest = { confirmFullOverwrite = null },
-            title = { Text("Replace Everything?", fontWeight = FontWeight.Bold, maxLines = 2) },
+            title = { Text(stringResource(R.string.backup_confirm_replace_title), fontWeight = FontWeight.Bold, maxLines = 2) },
             text = {
-                Text(
-                    "This will clear all current bills, accounts, goals, cards, loans, 0% promos, and payment history on this device and replace them with \"${pending.fileName}\"."
-                )
+                Text(stringResource(R.string.backup_confirm_replace_msg, pending.fileName))
             },
             confirmButton = {
                 Button(
@@ -1252,12 +1400,12 @@ fun ExportBackupScreen(
                         contentColor = MaterialTheme.colorScheme.onError
                     )
                 ) {
-                    Text("Replace Everything", maxLines = 1, softWrap = false)
+                    Text(stringResource(R.string.backup_action_replace_confirm), maxLines = 1, softWrap = false)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { confirmFullOverwrite = null }) {
-                    Text("Cancel", maxLines = 1, softWrap = false)
+                    Text(stringResource(R.string.action_cancel), maxLines = 1, softWrap = false)
                 }
             }
         )
@@ -1276,9 +1424,9 @@ fun ExportBackupScreen(
     if (showDisconnectSimpleFinDialog) {
         AlertDialog(
             onDismissRequest = { showDisconnectSimpleFinDialog = false },
-            title = { Text("Disconnect Bank Sync?", fontWeight = FontWeight.Bold, maxLines = 2) },
+            title = { Text(stringResource(R.string.simplefin_disconnect_title), fontWeight = FontWeight.Bold, maxLines = 2) },
             text = {
-                Text("This removes your encrypted SimpleFIN connection from this device. Your existing accounts, cards, loans, and bills stay untouched.")
+                Text(stringResource(R.string.simplefin_disconnect_msg))
             },
             confirmButton = {
                 Button(
@@ -1287,12 +1435,12 @@ fun ExportBackupScreen(
                         onDisconnectSimpleFin()
                     }
                 ) {
-                    Text("Disconnect", maxLines = 1, softWrap = false)
+                    Text(stringResource(R.string.action_disconnect), maxLines = 1, softWrap = false)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDisconnectSimpleFinDialog = false }) {
-                    Text("Cancel", maxLines = 1, softWrap = false)
+                    Text(stringResource(R.string.action_cancel), maxLines = 1, softWrap = false)
                 }
             }
         )
@@ -1313,7 +1461,7 @@ private fun SimpleFinConnectDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Connect SimpleFIN Bridge",
+                text = stringResource(R.string.simplefin_connect_dialog_title),
                 fontWeight = FontWeight.Bold,
                 maxLines = 2
             )
@@ -1324,7 +1472,7 @@ private fun SimpleFinConnectDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "Paste a Setup Token from beta-bridge.simplefin.org (or an existing Access URL). Tokens are claimed once and stored encrypted on this device.",
+                    text = stringResource(R.string.simplefin_connect_dialog_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1332,8 +1480,8 @@ private fun SimpleFinConnectDialog(
                 OutlinedTextField(
                     value = tokenOrUrl,
                     onValueChange = { tokenOrUrl = it },
-                    label = { Text("Setup Token or Access URL") },
-                    placeholder = { Text("aHR0cHM6Ly9iZXRhLWJyaWRnZS5zaW1wbGVmaW4ub3Jn...") },
+                    label = { Text(stringResource(R.string.simplefin_token_label)) },
+                    placeholder = { Text(stringResource(R.string.placeholder_simplefin_token)) },
                     minLines = 2,
                     maxLines = 4,
                     modifier = Modifier.fillMaxWidth()
@@ -1342,15 +1490,15 @@ private fun SimpleFinConnectDialog(
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 SwitchSettingRow(
-                    title = "Auto-mark bills & paychecks from bank activity",
-                    subtitle = "Automatically mark scheduled bills paid and paychecks received when a matching posted transaction syncs (off by default; pending charges ignored).",
+                    title = stringResource(R.string.simplefin_match_title),
+                    subtitle = stringResource(R.string.simplefin_connect_match_desc),
                     checked = matchPostedTransactions,
                     onCheckedChange = { matchPostedTransactions = it }
                 )
 
                 SwitchSettingRow(
-                    title = "Refresh balances daily",
-                    subtitle = "Update synced account balances automatically once per day in the background.",
+                    title = stringResource(R.string.simplefin_auto_sync_title),
+                    subtitle = stringResource(R.string.simplefin_connect_auto_sync_desc),
                     checked = autoSyncDaily,
                     onCheckedChange = { autoSyncDaily = it }
                 )
@@ -1361,12 +1509,12 @@ private fun SimpleFinConnectDialog(
                 onClick = { onConnect(tokenOrUrl.trim(), matchPostedTransactions, autoSyncDaily) },
                 enabled = tokenOrUrl.isNotBlank()
             ) {
-                Text("Connect", maxLines = 1, softWrap = false)
+                Text(stringResource(R.string.action_connect), maxLines = 1, softWrap = false)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", maxLines = 1, softWrap = false)
+                Text(stringResource(R.string.action_cancel), maxLines = 1, softWrap = false)
             }
         }
     )
@@ -1468,8 +1616,8 @@ private fun resolveDisplayName(context: Context, uri: Uri, fallback: String): St
     return uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: fallback
 }
 
-private val syncTimeFormatter: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("MMM d, h:mm a").withZone(ZoneId.systemDefault())
-
-private fun formatEpochMillis(epochMillis: Long): String =
-    syncTimeFormatter.format(Instant.ofEpochMilli(epochMillis))
+private fun formatEpochMillis(epochMillis: Long): String {
+    val formatter = DateTimeFormatter.ofPattern("MMM d, h:mm a", Locale.getDefault())
+        .withZone(ZoneId.systemDefault())
+    return formatter.format(Instant.ofEpochMilli(epochMillis))
+}

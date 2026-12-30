@@ -34,7 +34,9 @@ import com.danielsapps.budget1337.data.model.DebtAccountType
 import com.danielsapps.budget1337.data.model.ItemKind
 import com.danielsapps.budget1337.data.model.MonthlyScheduleMode
 import com.danielsapps.budget1337.data.model.RecurrenceFrequency
+import com.danielsapps.budget1337.data.repository.BackupSnapshot
 import com.danielsapps.budget1337.domain.DebtInterestEngine
+import com.danielsapps.budget1337.domain.MonthlyPaycheckPlan
 import com.danielsapps.budget1337.domain.PaycheckPlanner
 import com.danielsapps.budget1337.domain.RecurrenceCalculator
 import com.danielsapps.budget1337.sync.SimpleFinTransaction
@@ -475,9 +477,21 @@ fun OledMorePreview() {
             onSelectThemeMode = {},
             onPreviousMonth = {},
             onNextMonth = {},
-            buildXlsxBytes = { ByteArray(0) },
-            buildCsvBytes = { ByteArray(0) },
-            buildPdfBytes = { ByteArray(0) },
+            prepareMonthlyExportData = { ym ->
+                MonthlyExportData(
+                    snapshot = BackupSnapshot(),
+                    occurrences = emptyList(),
+                    paycheckPlan = MonthlyPaycheckPlan(
+                        selectedMonth = ym,
+                        buckets = emptyList(),
+                        priorMonthCoveredBills = emptyList(),
+                        uncoveredBills = emptyList(),
+                        goalSummaries = emptyList(),
+                        totalCheckingCents = 0L,
+                        totalSavingsCents = 0L
+                    )
+                )
+            },
             buildBackupBytes = { ByteArray(0) },
             parseBackupBytes = { Result.failure(IllegalStateException()) },
             onConfirmRestoreBackup = {},
@@ -496,11 +510,11 @@ fun AppIconPreview() {
         verticalArrangement = Arrangement.spacedBy(14.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("1337 Budgeting — Adaptive Launcher Icons", color = Color.White, fontSize = 14.sp)
+        Text("1337 Budgeting — Adaptive Launcher Icons", color = Color.White, fontSize = 14.sp) // i18n-ignore
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            IconMaskSample("Circle", CircleShape)
-            IconMaskSample("Rounded", RoundedCornerShape(18.dp))
-            IconMaskSample("Squircle", RoundedCornerShape(24.dp))
+            IconMaskSample("Circle", CircleShape) // i18n-ignore
+            IconMaskSample("Rounded", RoundedCornerShape(18.dp)) // i18n-ignore
+            IconMaskSample("Squircle", RoundedCornerShape(24.dp)) // i18n-ignore
             MonochromeIconSample()
         }
     }
@@ -530,12 +544,12 @@ private fun MonochromeIconSample() {
         ) {
             Image(
                 painter = painterResource(R.drawable.ic_launcher_monochrome),
-                contentDescription = "1337 monochrome icon",
+                contentDescription = "1337 monochrome icon", // i18n-ignore
                 colorFilter = ColorFilter.tint(Color(0xFFCCFBF1)),
                 contentScale = ContentScale.FillBounds,
                 modifier = Modifier.requiredSize(108.dp)
             )
         }
-        Text("Themed", color = Color(0xFFA1A1AA), fontSize = 11.sp)
+        Text("Themed", color = Color(0xFFA1A1AA), fontSize = 11.sp) // i18n-ignore
     }
 }

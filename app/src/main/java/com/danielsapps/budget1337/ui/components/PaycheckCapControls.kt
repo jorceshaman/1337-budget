@@ -22,9 +22,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.danielsapps.budget1337.R
 import com.danielsapps.budget1337.data.model.SurplusAllocationOrder
 import com.danielsapps.budget1337.ui.theme.AppPreferences
 import com.danielsapps.budget1337.ui.theme.LocalFinanceColors
@@ -61,7 +63,7 @@ fun PaycheckCapControlSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Max paycheck used: $clamped%",
+                text = stringResource(R.string.cap_max_used, clamped),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -70,7 +72,11 @@ fun PaycheckCapControlSection(
             )
             Spacer(modifier = Modifier.width(8.dp))
             BadgeChip(
-                text = if (breathingRoomPercent > 0) "$breathingRoomPercent% cushion" else "No cushion",
+                text = if (breathingRoomPercent > 0) {
+                    stringResource(R.string.cap_cushion_percent, breathingRoomPercent)
+                } else {
+                    stringResource(R.string.cap_no_cushion)
+                },
                 containerColor = if (breathingRoomPercent > 0) finance.incomeContainer else MaterialTheme.colorScheme.secondaryContainer,
                 contentColor = if (breathingRoomPercent > 0) finance.income else MaterialTheme.colorScheme.onSecondaryContainer
             )
@@ -107,16 +113,16 @@ fun PaycheckCapControlSection(
                 FilterChip(
                     selected = clamped == preset,
                     onClick = { onChangeMaxAllocationPercent(preset) },
-                    label = { Text("$preset%", maxLines = 1, softWrap = false) }
+                    label = { Text(stringResource(R.string.label_percent_chip, preset), maxLines = 1, softWrap = false) }
                 )
             }
         }
 
         Text(
             text = if (breathingRoomPercent > 0) {
-                "Auto-split bills, savings goal transfers, and extra priority-debt payoffs stay within $clamped% of each paycheck, reserving $breathingRoomPercent% breathing room."
+                stringResource(R.string.cap_description_with_buffer, clamped, breathingRoomPercent)
             } else {
-                "Up to 100% of each paycheck can be suggested for bills, savings goals, and priority-debt payoff."
+                stringResource(R.string.cap_description_full)
             },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -127,12 +133,12 @@ fun PaycheckCapControlSection(
         Spacer(modifier = Modifier.height(2.dp))
 
         Text(
-            text = "Surplus Allocation Order",
+            text = stringResource(R.string.cap_surplus_order_title),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.Bold
         )
         Text(
-            text = "After bills are covered, choose which leftover suggestions fill remaining paycheck capacity first.",
+            text = stringResource(R.string.cap_surplus_order_desc),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -145,7 +151,7 @@ fun PaycheckCapControlSection(
                 FilterChip(
                     selected = surplusAllocationOrder == order,
                     onClick = { onChangeSurplusAllocationOrder(order) },
-                    label = { Text(order.label, maxLines = 1, softWrap = false) }
+                    label = { Text(order.localizedName(), maxLines = 1, softWrap = false) }
                 )
             }
         }
@@ -164,7 +170,7 @@ fun PaycheckCapConfigDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = "Paycheck Limit & Breathing Room",
+                text = stringResource(R.string.cap_dialog_title),
                 fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -186,7 +192,7 @@ fun PaycheckCapConfigDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Done", maxLines = 1, softWrap = false)
+                Text(stringResource(R.string.action_done), maxLines = 1, softWrap = false)
             }
         }
     )
